@@ -208,6 +208,20 @@ function formatarDiaSemana(dia: string) {
   return texto.replace(/^terca/, 'terça').replace(/^sabado/, 'sábado');
 }
 
+// Quando é o culto, numa frase só. Se a descrição já diz o dia ("Último Sábado
+// do mês"), ela entra no lugar do dia da semana; senão, fica como observação.
+function quandoDoCulto(culto: AgendaCulto, as: string) {
+  const semAcento = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const hora = `${as} ${culto.horario.slice(0, 5)}`;
+  const descricao = culto.descricao?.trim() || '';
+  const dia = semAcento(culto.dia_semana.trim()).split(/[\s-]/)[0];
+
+  if (descricao && descricao.length <= 50 && dia && semAcento(descricao).includes(dia)) {
+    return { quando: `${descricao.replace(/[.,;]+$/, '')}, ${hora}`, observacao: null };
+  }
+  return { quando: `${formatarDiaSemana(culto.dia_semana)}, ${hora}`, observacao: descricao || null };
+}
+
 // Pontilhado entre o rótulo e o valor, como nos programas impressos.
 function Pontilhado() {
   return <span aria-hidden="true" className="mb-[0.28em] min-w-[1.25rem] flex-1 self-end border-b-2 border-dotted border-[#1e1208]/25" />;
@@ -1384,6 +1398,45 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
       if (item) {
         const chaveCopia = `${secao.id}-${itemId || item.titulo}`;
         const textoCompartilhamentoItem = `*${item.titulo}*\n\n${item.corpo}`;
+        const conteudoItem = (
+          <div className="space-y-4 pb-2 pl-0 pt-3 sm:pl-8">
+            {renderImagemItem(imagemUrl, item.titulo)}
+            {renderBlocoTexto(item.corpo)}
+            <div data-nao-ler className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(textoCompartilhamentoItem)}`, '_blank')}
+                className={botaoDiscreto}
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden />
+                {tr('Enviar no WhatsApp', 'Enviar por WhatsApp', 'Share on WhatsApp')}
+              </button>
+              <button
+                type="button"
+                onClick={() => copiarItemCompartilhamento(chaveCopia, textoCompartilhamentoItem)}
+                className={botaoDiscreto}
+              >
+                {itemCopiadoId === chaveCopia ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+                {itemCopiadoId === chaveCopia ? tr('Copiado', 'Copiado', 'Copied') : tr('Copiar', 'Copiar', 'Copy')}
+              </button>
+            </div>
+          </div>
+        );
+
+        // Avisos e informativos ficam abertos; notícias e eventos, que são mais
+        // longos, continuam recolhidos.
+        if (!isNoticiasMesSection(secao)) {
+          return (
+            <div className="py-1">
+              <h4 className="flex items-start gap-3 text-[24px] font-semibold leading-snug text-[#1e1208]">
+                <span className="text-[22px] font-normal text-[#8b2a1d]" aria-hidden="true">❧</span>
+                <span className="min-w-0 flex-1 break-words">{item.titulo}</span>
+              </h4>
+              {conteudoItem}
+            </div>
+          );
+        }
+
         return (
           <details className="group">
             <summary className="flex cursor-pointer list-none items-start gap-3 py-1 text-[#1e1208] transition-colors hover:text-[#8b2a1d] [&::-webkit-details-marker]:hidden">
@@ -1396,28 +1449,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
               </span>
               <ChevronDown aria-hidden="true" className="mt-1.5 h-6 w-6 flex-shrink-0 text-[#8b2a1d] transition-transform group-open:rotate-180" />
             </summary>
-            <div className="space-y-4 pb-2 pl-0 pt-3 sm:pl-8">
-              {renderImagemItem(imagemUrl, item.titulo)}
-              {renderBlocoTexto(item.corpo)}
-              <div data-nao-ler className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(textoCompartilhamentoItem)}`, '_blank')}
-                  className={botaoDiscreto}
-                >
-                  <MessageCircle className="h-4 w-4" aria-hidden />
-                  {tr('Enviar no WhatsApp', 'Enviar por WhatsApp', 'Share on WhatsApp')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => copiarItemCompartilhamento(chaveCopia, textoCompartilhamentoItem)}
-                  className={botaoDiscreto}
-                >
-                  {itemCopiadoId === chaveCopia ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
-                  {itemCopiadoId === chaveCopia ? tr('Copiado', 'Copiado', 'Copied') : tr('Copiar', 'Copiar', 'Copy')}
-                </button>
-              </div>
-            </div>
+            {conteudoItem}
           </details>
         );
       }
@@ -1780,18 +1812,18 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                   <div className="min-w-0">
                     {renderTituloParte(tr('Nossos cultos', 'Nuestros cultos', 'Our services'))}
                     <Ornamento pequeno className="mb-3 mt-1" />
-                    {agendaCultos.map((culto) => (
-                      <div key={culto.id} data-ler className="py-1">
-                        <div className={linhaPontilhada}>
-                          <span>{culto.nome}</span>
-                          <Pontilhado />
-                          <span className={valorLinha}>
-                            {formatarDiaSemana(culto.dia_semana)} {tr('às', 'a las', 'at')} {culto.horario.slice(0, 5)}
-                          </span>
-                        </div>
-                        {culto.descricao ? <p className="text-[20px] leading-snug text-[#5a4030]">{culto.descricao}</p> : null}
-                      </div>
-                    ))}
+                    <div className="divide-y divide-dotted divide-[#1e1208]/25">
+                      {agendaCultos.map((culto) => {
+                        const { quando, observacao } = quandoDoCulto(culto, tr('às', 'a las', 'at'));
+                        return (
+                          <div key={culto.id} data-ler className="py-3 leading-snug first:pt-1">
+                            <span className="block text-[22px] font-semibold text-[#1e1208]">{culto.nome}</span>
+                            <span className="mt-0.5 block text-[22px] italic text-[#8b2a1d] first-letter:uppercase">{quando}</span>
+                            {observacao ? <span className="mt-0.5 block text-[20px] text-[#5a4030]">{observacao}</span> : null}
+                          </div>
+                        );
+                      })}
+                    </div>
                     <p className="mt-5 text-center text-[21px] italic leading-snug text-[#5a4030]">
                       {enderecoFormatado || localizacao}
                     </p>

@@ -479,7 +479,7 @@ export function EditorSecaoBoletimModal({
               <div className="mb-4">
                 <p className="text-xs font-black uppercase tracking-[0.22em] text-slate-400">{tr('Informativo', 'Informativo', 'Newsletter')}</p>
                 <p className="mt-2 text-sm text-slate-500">
-                  {tr('Cada item vira um bloco recolhível (dropdown) no boletim público. Título e corpo são obrigatórios; a imagem é opcional.', 'Cada elemento se convierte en un bloque desplegable en el boletín público. Título y texto son obligatorios; la imagen es opcional.', 'Each item becomes a collapsible block in the public bulletin. Title and body are required; the image is optional.')}
+                  {tr('Cada item aparece aberto no boletim público. Título e corpo são obrigatórios; a imagem é opcional.', 'Cada elemento aparece abierto en el boletín público. Título y texto son obligatorios; la imagen es opcional.', 'Each item is shown in full in the public bulletin. Title and body are required; the image is optional.')}
                 </p>
               </div>
 
