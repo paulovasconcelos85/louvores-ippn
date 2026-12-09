@@ -6,6 +6,7 @@ import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@/i18n/config';
 import { buscarDevocionalCadaDia, formatarConteudoCadaDia } from '@/lib/cada-dia';
 import { resolveLocalizedText } from '@/lib/church-i18n';
 import { normalizeIgreja } from '@/lib/church-utils';
+import { nomePublico, primeiroNome } from '@/lib/nome-publico';
 import { getAuthenticatedUserFromServerCookies } from '@/lib/server-church';
 
 function shouldAllowInsecureTls() {
@@ -1078,7 +1079,7 @@ type EntradaAniv = {
     const nascimentos: EntradaAniv[] = pessoas
       .map((p): EntradaAniv | null => {
         const partes = parseMesDiaNascimento(p.data_nascimento);
-        const nome = (p.apelido?.trim() || p.nome?.trim());
+        const nome = nomePublico(p);
         if (!partes || !nome) return null;
 
         if (partes.month === mesAtual) {
@@ -1136,7 +1137,7 @@ type EntradaAniv = {
         const bodasNome = BODAS_NOME[anos];
         const bodasStr = bodasNome ? ` (Bodas de ${bodasNome})` : '';
         const anosStr = `${anos} ${anos === 1 ? 'ano' : 'anos'}`;
-        const nome1 = (membro.apelido?.trim() || membro.nome?.trim()) ?? '';
+        const nome1 = nomePublico(membro);
 
         // Verifica se cônjuge também está cadastrado e no mesmo mês
         const rel = rels.find(
@@ -1150,7 +1151,7 @@ type EntradaAniv = {
           const conjuge = membrosMap.get(rel.pessoa_relacionada_id)!;
           processedIds.add(membro.id);
           processedIds.add(conjuge.id);
-          const nome2 = (conjuge.apelido?.trim() || conjuge.nome?.trim()) ?? '';
+          const nome2 = nomePublico(conjuge);
           casamentos.push({
             dia: partes.day,
             texto: `${nome1} e ${nome2} — ${anosStr}${bodasStr}`,
@@ -1160,7 +1161,7 @@ type EntradaAniv = {
           });
         } else {
           processedIds.add(membro.id);
-          const nomeConjuge = membro.conjuge_nome?.trim();
+          const nomeConjuge = primeiroNome(membro.conjuge_nome);
           const parNomes = nomeConjuge ? `${nome1} e ${nomeConjuge}` : nome1;
           casamentos.push({
             dia: partes.day,

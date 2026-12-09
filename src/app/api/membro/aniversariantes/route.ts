@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { apiError, apiSuccess } from '@/lib/api-response';
 import { getUserPermissionContext } from '@/lib/server-church';
+import { nomePublico } from '@/lib/nome-publico';
 
 const TIMEZONE_PADRAO = 'America/Manaus';
 
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest) {
         const partes = parseMesDiaNascimento(pessoa.data_nascimento);
         if (!partes || partes.month !== mesAtual) return null;
         return {
-          nome: pessoa.apelido?.trim() || pessoa.nome,
+          nome: nomePublico(pessoa),
           dia: partes.day,
           mes: partes.month,
         };
