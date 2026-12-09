@@ -28,6 +28,7 @@ export function createEmptyAgendaItem(): AgendaItemRascunho {
     hora: '09:00',
     descricao: '',
     temHora: true,
+    imagem_url: '',
     conteudo_i18n: createEmptyLocalizedTextMap(),
   };
 }
@@ -117,6 +118,7 @@ export function parseAgendaConteudo(conteudo: string): AgendaItemRascunho {
     hora,
     descricao: descricao || conteudo.trim(),
     temHora: horaRaw !== '00:00',
+    imagem_url: '',
     conteudo_i18n: createEmptyLocalizedTextMap(),
   };
 }

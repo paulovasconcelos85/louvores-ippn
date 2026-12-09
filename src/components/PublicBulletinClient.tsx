@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -11,10 +11,10 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
-  Eye,
   Library,
-  MapPin,
-  Menu,
+  LogIn,
+  LogOut,
+  Mail,
   MessageCircle,
   Music,
   Phone,
@@ -22,6 +22,7 @@ import {
   Printer,
   ScrollText,
   Smartphone,
+  Volume2,
   X,
   Youtube,
 } from 'lucide-react';
@@ -39,6 +40,10 @@ import VersiculoDoDia from '@/components/VersiculoDoDia';
 import ConfissaoDoDia from '@/components/ConfissaoDoDia';
 import { lembrarBoletim } from '@/components/VoltarBoletim';
 import { porIdioma } from '@/i18n/por-idioma';
+import AcessibilidadeBoletim from '@/components/AcessibilidadeBoletim';
+import { useLeitorVoz } from '@/hooks/useLeitorVoz';
+import { TAMANHOS_LETRA, usePreferenciasLeitura } from '@/hooks/usePreferenciasLeitura';
+import { leitura } from '@/lib/fonts';
 
 interface BoletimItem {
   id: string;
@@ -170,10 +175,10 @@ const capitular =
   'first-letter:float-left first-letter:mr-2 first-letter:mt-1 first-letter:font-fell first-letter:text-[4.81rem] first-letter:leading-[0.8] first-letter:text-[#8b2a1d]';
 
 const linkCanal =
-  'flex items-center justify-between gap-3 px-1 py-3 text-[22px] text-[#2a1a0e] transition-colors hover:text-[#8b2a1d]';
+  'flex min-h-[52px] w-full items-center justify-between gap-3 px-1 py-2 text-left text-[22px] leading-snug text-[#2a1a0e] transition-colors hover:text-[#8b2a1d]';
 
 const botaoDiscreto =
-  'inline-flex items-center gap-1 rounded-full px-2 py-1 text-[1.219rem]/[1.44] italic text-[#7a5c40] transition-colors hover:bg-[#1e1208]/5 hover:text-[#8b2a1d]';
+  'inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 py-1 text-[1.219rem]/[1.44] italic text-[#7a5c40] transition-colors hover:bg-[#1e1208]/5 hover:text-[#8b2a1d]';
 
 function paraRomano(numero: number) {
   const tabela: Array<[number, string]> = [
@@ -189,6 +194,32 @@ function paraRomano(numero: number) {
     }
   }
   return resultado;
+}
+
+// "Leitura: Salmo 100" ou "Sermão - Rev. Fulano": rótulo e valor, para a linha pontilhada.
+function separarRotuloValor(linha: string) {
+  const match = linha.match(/^([^:]{2,34}?)(?:\s+[-–—]\s+|:\s+)(.{1,60})$/);
+  return match ? { rotulo: match[1].trim(), valor: match[2].trim() } : null;
+}
+
+// O cadastro guarda o dia sem acento e com caixa variada ("terca", "Domingo").
+function formatarDiaSemana(dia: string) {
+  const texto = dia.trim().toLowerCase();
+  return texto.replace(/^terca/, 'terça').replace(/^sabado/, 'sábado');
+}
+
+// Pontilhado entre o rótulo e o valor, como nos programas impressos.
+function Pontilhado() {
+  return <span aria-hidden="true" className="mb-[0.28em] min-w-[1.25rem] flex-1 self-end border-b-2 border-dotted border-[#1e1208]/25" />;
+}
+
+// Número da página, no pé de cada uma.
+function Folio({ numero }: { numero: number }) {
+  return (
+    <p aria-hidden="true" className="mt-auto pt-8 text-center font-fell text-[18px] text-[#7a5c40]">
+      — {paraRomano(numero).toLowerCase()} —
+    </p>
+  );
 }
 
 function Ornamento({ className = '', pequeno = false }: { className?: string; pequeno?: boolean }) {
@@ -212,55 +243,6 @@ function Cantoneiras() {
       <span className={`${base} bottom-2.5 left-3`} aria-hidden>✥</span>
       <span className={`${base} bottom-2.5 right-3`} aria-hidden>✥</span>
     </>
-  );
-}
-
-// Convite em destaque para os canais de mídia da igreja (YouTube, podcast).
-function CartaoCanalMidia({
-  href,
-  icone,
-  cor,
-  corHover,
-  rubrica,
-  titulo,
-  texto,
-  acao,
-}: {
-  href: string;
-  icone: React.ReactNode;
-  cor: string;
-  corHover: string;
-  rubrica: string;
-  titulo: string;
-  texto: string;
-  acao: string;
-}) {
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      style={{ '--cor': cor, '--cor-hover': corHover } as React.CSSProperties}
-      className={`group flex flex-col sm:flex-row items-center sm:items-start gap-5 sm:gap-7 px-6 py-7 sm:px-9 sm:py-8 text-center sm:text-left transition-transform duration-200 hover:-translate-y-0.5 ${folha}`}
-    >
-      <Cantoneiras />
-      <span className="flex h-16 w-16 sm:h-20 sm:w-20 flex-shrink-0 items-center justify-center rounded-full bg-[var(--cor)] text-white shadow-[0_10px_24px_-10px_rgba(30,18,8,0.55)]">
-        {icone}
-      </span>
-      <span className="min-w-0 flex-1 space-y-1">
-        <span className="block font-fell text-[1.056rem]/[1.415] sm:text-[1.219rem]/[1.44] tracking-[0.3em] text-[#8b2a1d]">
-          {rubrica}
-        </span>
-        <span className="block font-fell text-[1.95rem]/[1.2] sm:text-[2.275rem]/[1.2] text-[#1e1208]">
-          {titulo}
-        </span>
-        <span className="block italic text-[20px] leading-[1.6] text-[#5a4030]">{texto}</span>
-        <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-[var(--cor)] px-6 py-2.5 text-[1.381rem]/[1.553] text-white transition-colors group-hover:bg-[var(--cor-hover)]">
-          {acao}
-          <ArrowRight className="h-4 w-4" />
-        </span>
-      </span>
-    </a>
   );
 }
 
@@ -484,7 +466,6 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   const [canticoAberto, setCanticoAberto] = useState<CanticoModalData | null>(null);
   const [loadingCantico, setLoadingCantico] = useState(false);
   const [sobreIgrejaAberto, setSobreIgrejaAberto] = useState(false);
-  const [menuSecoesAberto, setMenuSecoesAberto] = useState(false);
   const [linkCopiado, setLinkCopiado] = useState(false);
   const [instalacao, setInstalacao] = useState<{ prompt: () => Promise<void> } | null>(null);
   const [ehIos, setEhIos] = useState(false);
@@ -495,24 +476,9 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   const [versiculoCompartilhamento, setVersiculoCompartilhamento] = useState<string | null>(null);
   const [confissaoCompartilhamento, setConfissaoCompartilhamento] = useState<string | null>(null);
   const [itemCopiadoId, setItemCopiadoId] = useState<string | null>(null);
-  const [informativoAbertoId, setInformativoAbertoId] = useState<string | null>(null);
-  const informativoRefs = useRef<Map<string, HTMLDetailsElement>>(new Map());
-  const ancoraScrollRef = useRef<{ chave: string; topAntes: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const ancora = ancoraScrollRef.current;
-    ancoraScrollRef.current = null;
-    if (!ancora) return;
-
-    const elemento = informativoRefs.current.get(ancora.chave);
-    if (!elemento) return;
-
-    const topDepois = elemento.getBoundingClientRect().top;
-    const delta = topDepois - ancora.topAntes;
-    if (delta !== 0) {
-      window.scrollBy(0, delta);
-    }
-  }, [informativoAbertoId]);
+  const folhasRef = useRef<HTMLDivElement | null>(null);
+  const { preferencias, alterar: alterarPreferencias } = usePreferenciasLeitura();
+  const leitor = useLeitorVoz(folhasRef, locale, preferencias.velocidade);
   const sobreIgrejaRef = useRef<HTMLElement | null>(null);
 
   // App da igreja (PWA): service worker para abrir sem internet e convite para instalar.
@@ -603,17 +569,6 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
     return null;
   }, [boletimSecoes, locale]);
 
-  const numeracaoSecoesVisiveis = useMemo(() => {
-    let contador = 0;
-
-    return new Map(
-      boletimSecoes.map((secao) => [
-        secao.id,
-        secao.tipo === 'imagem_tema' ? null : ++contador,
-      ])
-    );
-  }, [boletimSecoes]);
-
   const apresentacaoTitulo = useMemo(
     () =>
       resolveLocalizedText(
@@ -676,17 +631,6 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   useEffect(() => {
     setSobreIgrejaAberto(false);
   }, [igrejaAtualId]);
-
-  useEffect(() => {
-    setMenuSecoesAberto(false);
-  }, [igrejaAtualId]);
-
-  const irParaSecao = (secaoId: string) => {
-    setMenuSecoesAberto(false);
-    requestAnimationFrame(() => {
-      document.getElementById(`secao-${secaoId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  };
 
   useEffect(() => {
     if (!sobreIgrejaAberto) return;
@@ -1131,7 +1075,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
     const linhasPrincipais = mainText.split('\n');
     const indicePrimeiroParagrafo = linhasPrincipais.findIndex((linha) => {
       const v = linha.trim();
-      return v && !v.startsWith('#') && !v.startsWith('>');
+      return /^\p{L}/u.test(v);
     });
 
     return (
@@ -1350,20 +1294,61 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   const renderPedidosOracaoConteudo = (conteudo: string) => {
     const linhas = conteudo.split('\n');
     return (
-      <div className="divide-y divide-dotted divide-[#1e1208]/20">
+      <div>
         {linhas.map((linha, index) => {
           const valor = extrairTextoMarcadorLista(linha) ?? linha.trim();
           if (!valor) return null;
           return (
-            <div key={index} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
+            <div key={index} className="flex break-inside-avoid items-start gap-3 py-1.5">
               <span className="flex-shrink-0 text-[#8b2a1d]" aria-hidden>✠</span>
-              <p className="text-[22px] leading-[1.75] text-[#2a1a0e] sm:text-[23px] break-words">
+              <p className="min-w-0 flex-1 text-[22px] leading-[1.5] text-[#2a1a0e] break-words">
                 {parseInlineLinks(valor)}
               </p>
             </div>
           );
         })}
       </div>
+    );
+  };
+
+  const renderImagemItem = (url: string | null | undefined, alt: string) => {
+    const imagem = url?.trim();
+    if (!imagem) return null;
+
+    // Toque abre a imagem inteira: cartaz costuma ter letra pequena.
+    return (
+      <a
+        href={imagem}
+        target="_blank"
+        rel="noreferrer"
+        title={tr('Ver a imagem ampliada', 'Ver la imagen ampliada', 'View larger image')}
+        className="block"
+      >
+        <Image
+          src={imagem}
+          alt={alt}
+          width={1200}
+          height={900}
+          unoptimized
+          className="max-h-[36rem] w-full rounded-sm bg-white object-contain"
+        />
+      </a>
+    );
+  };
+
+  // Qualquer seção aceita imagem; avisos e notícias já a mostram dentro do item.
+  const renderItemComImagem = (secao: BoletimSecao, item: BoletimItem) => {
+    const mostraSozinho =
+      (isAvisosSection(secao) || isInformativoSection(secao) || isNoticiasMesSection(secao)) &&
+      Boolean(parseAvisoBoletimItem(item.conteudo));
+
+    return (
+      <>
+        {renderItemConteudo(secao, item.conteudo, item.imagem_url, item.id)}
+        {!mostraSozinho && item.imagem_url ? (
+          <div className="mt-4">{renderImagemItem(item.imagem_url, getTituloSecao(secao))}</div>
+        ) : null}
+      </>
     );
   };
 
@@ -1393,110 +1378,45 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
       }
     }
 
-    if (isAvisosSection(secao)) {
-      const aviso = parseAvisoBoletimItem(conteudo);
-
-      if (aviso) {
-        const imagem = imagemUrl?.trim();
-        return (
-          <div className="space-y-2">
-            <p className="font-fell text-[26px] leading-snug text-[#1e1208] sm:text-[29px]">
-              {aviso.titulo}
-            </p>
-            {imagem ? (
-              <Image
-                src={imagem}
-                alt={aviso.titulo}
-                width={1200}
-                height={900}
-                unoptimized
-                className="w-full max-h-96 rounded-sm bg-white object-contain ring-1 ring-[#1e1208]/10"
-              />
-            ) : null}
-            <div>{renderBlocoTexto(aviso.corpo)}</div>
-          </div>
-        );
-      }
-    }
-
-    if (isInformativoSection(secao) || isNoticiasMesSection(secao)) {
+    if (isAvisosSection(secao) || isInformativoSection(secao) || isNoticiasMesSection(secao)) {
       const item = parseAvisoBoletimItem(conteudo);
 
       if (item) {
-        const imagem = imagemUrl?.trim();
         const chaveCopia = `${secao.id}-${itemId || item.titulo}`;
         const textoCompartilhamentoItem = `*${item.titulo}*\n\n${item.corpo}`;
         return (
-          <details
-            ref={(el) => {
-              if (el) informativoRefs.current.set(chaveCopia, el);
-              else informativoRefs.current.delete(chaveCopia);
-            }}
-            open={informativoAbertoId === chaveCopia}
-            onToggle={(event) => {
-              const aberto = (event.currentTarget as HTMLDetailsElement).open;
-              setInformativoAbertoId(aberto ? chaveCopia : null);
-            }}
-            className="group rounded-sm border-b border-dotted border-[#1e1208]/20 last:border-b-0 open:bg-[#1e1208]/[0.025]"
-          >
-            <summary
-              onClick={(event) => {
-                ancoraScrollRef.current = {
-                  chave: chaveCopia,
-                  topAntes: event.currentTarget.getBoundingClientRect().top,
-                };
-              }}
-              className="flex cursor-pointer list-none items-center gap-3 px-3 py-3.5 text-[23px] leading-snug text-[#1e1208] transition-colors hover:text-[#8b2a1d] sm:text-[25px] [&::-webkit-details-marker]:hidden"
-            >
-              <span className="text-[#8b2a1d]" aria-hidden>❧</span>
-              <span className="min-w-0 flex-1 break-words">{item.titulo}</span>
-              <div className="flex flex-shrink-0 items-center gap-1">
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-start gap-3 py-1 text-[#1e1208] transition-colors hover:text-[#8b2a1d] [&::-webkit-details-marker]:hidden">
+              <span className="text-[22px] leading-snug text-[#8b2a1d]" aria-hidden="true">❧</span>
+              <span className="min-w-0 flex-1 break-words">
+                <span className="block text-[24px] font-semibold leading-snug">{item.titulo}</span>
+                <span aria-hidden="true" className="text-[21px] leading-[1.5] text-[#5a4030] line-clamp-2 group-open:hidden">
+                  {item.corpo.replace(/\*\*|__/g, '')}
+                </span>
+              </span>
+              <ChevronDown aria-hidden="true" className="mt-1.5 h-6 w-6 flex-shrink-0 text-[#8b2a1d] transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-4 pb-2 pl-0 pt-3 sm:pl-8">
+              {renderImagemItem(imagemUrl, item.titulo)}
+              {renderBlocoTexto(item.corpo)}
+              <div data-nao-ler className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    window.open(
-                      `https://wa.me/?text=${encodeURIComponent(textoCompartilhamentoItem)}`,
-                      '_blank'
-                    );
-                  }}
-                  title={tr('Compartilhar no WhatsApp', 'Compartir por WhatsApp', 'Share on WhatsApp')}
-                  className="inline-flex items-center rounded-full p-1.5 text-[#7a5c40] transition-colors hover:bg-[#1e1208]/5 hover:text-[#8b2a1d]"
+                  onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(textoCompartilhamentoItem)}`, '_blank')}
+                  className={botaoDiscreto}
                 >
-                  <MessageCircle className="h-4 w-4" />
+                  <MessageCircle className="h-4 w-4" aria-hidden />
+                  {tr('Enviar no WhatsApp', 'Enviar por WhatsApp', 'Share on WhatsApp')}
                 </button>
                 <button
                   type="button"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    copiarItemCompartilhamento(chaveCopia, textoCompartilhamentoItem);
-                  }}
-                  title={tr('Copiar notícia', 'Copiar noticia', 'Copy news item')}
-                  className="inline-flex items-center rounded-full p-1.5 text-[#7a5c40] transition-colors hover:bg-[#1e1208]/5 hover:text-[#8b2a1d]"
+                  onClick={() => copiarItemCompartilhamento(chaveCopia, textoCompartilhamentoItem)}
+                  className={botaoDiscreto}
                 >
-                  {itemCopiadoId === chaveCopia ? (
-                    <Check className="h-4 w-4" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
+                  {itemCopiadoId === chaveCopia ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+                  {itemCopiadoId === chaveCopia ? tr('Copiado', 'Copiado', 'Copied') : tr('Copiar', 'Copiar', 'Copy')}
                 </button>
               </div>
-              <ChevronDown className="h-4 w-4 flex-shrink-0 text-[#8b2a1d] transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="space-y-3 px-3 pb-5 pl-9">
-              {imagem ? (
-                <Image
-                  src={imagem}
-                  alt={item.titulo}
-                  width={1200}
-                  height={900}
-                  unoptimized
-                  className="w-full max-h-96 rounded-sm bg-white object-contain ring-1 ring-[#1e1208]/10"
-                />
-              ) : null}
-              {renderBlocoTexto(item.corpo)}
             </div>
           </details>
         );
@@ -1532,270 +1452,499 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
     return secao.titulo.match(/(\d{4}-\d{2}-\d{2})/) ? tr('Liturgia', 'Liturgia', 'Liturgy') : secao.titulo;
   };
 
-  return (
-    <div className="paper min-h-screen overflow-x-hidden font-garamond text-[#2a1a0e]">
-      <header className="fixed top-0 inset-x-0 z-40 border-b-[3px] border-double border-[#1e1208]/25 bg-[#f4efe5]/90 backdrop-blur-md">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            {boletimSecoes.length > 0 && (
-              <div className="relative flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMenuSecoesAberto((aberto) => !aberto)}
-                  aria-expanded={menuSecoesAberto}
-                  aria-label={
-                    menuSecoesAberto
-                      ? tr('Fechar menu de seções', 'Cerrar menú de secciones', 'Close section menu')
-                      : tr('Abrir menu de seções', 'Abrir menú de secciones', 'Open section menu')
-                  }
-                  className="p-2 rounded-full text-[#1e1208] hover:bg-[#1e1208]/5 transition-colors"
-                >
-                  {menuSecoesAberto ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-                </button>
+  const secaoImagem = boletimSecoes.find(isImageSection);
+  const secaoLiturgia = boletimSecoes.find(isLiturgiaSection);
+  const secaoPastoral = boletimSecoes.find(isPastoralSection);
+  const secaoMeditacao = boletimSecoes.find(isCadaDiaSection);
+  const secoesVida = boletimSecoes.filter(
+    (secao) =>
+      ![secaoImagem, secaoLiturgia, secaoPastoral, secaoMeditacao].includes(secao) && secao.itens.length > 0
+  );
 
-                {menuSecoesAberto && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setMenuSecoesAberto(false)}
-                    />
-                    <div className={`absolute left-0 top-full mt-3 z-20 w-72 max-h-[70vh] overflow-y-auto py-3 ${folha}`}>
-                      <p className="px-5 pb-2 font-fell text-[1.056rem]/[1.415] tracking-[0.3em] text-[#8b2a1d]">{tr('Índice', 'Índice', 'Contents')}</p>
-                      {boletimSecoes
-                        .filter((secao) => !isImageSection(secao))
-                        .map((secao) => (
-                          <button
-                            key={secao.id}
-                            type="button"
-                            onClick={() => irParaSecao(secao.id)}
-                            className="w-full text-left px-5 py-2 text-[22px] text-[#2a1a0e] hover:bg-[#1e1208]/[0.04] hover:text-[#8b2a1d] transition-colors flex items-baseline gap-3"
-                          >
-                            <span className="w-8 flex-shrink-0 text-right font-fell text-[1.219rem]/[1.44] text-[#8b2a1d]">
-                              {paraRomano(numeracaoSecoesVisiveis.get(secao.id) ?? 0)}
-                            </span>
-                            <span className="truncate">{getTituloSecao(secao)}</span>
-                          </button>
-                        ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="font-fell text-[14px] sm:text-[1.056rem]/[1.415] tracking-[0.25em] text-[#8b2a1d]">
-                OIKOS Hub
-              </p>
-              <h1 className="font-fell text-[1.381rem]/[1.553] sm:text-[1.544rem]/[1.474] text-[#1e1208] truncate">
-                {t('home.bulletinTitle')}
-                {igrejaSelecionada && (
-                  <span className="hidden sm:inline font-garamond italic text-[#7a5c40]"> · {nomeExibicaoIgreja}</span>
-                )}
-              </h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-            {user ? (
-              <>
-                <button
-                  onClick={() => router.push('/admin')}
-                  className="text-[1.219rem]/[1.44] sm:text-[1.381rem]/[1.553] text-[#365c4d] hover:text-[#1e1208] px-3 sm:px-4 py-1.5 rounded-full hover:bg-[#1e1208]/5 transition-colors"
-                >
-                  {t('home.panel')}
-                </button>
-                <button
-                  onClick={async () => {
-                    await signOut();
-                    window.location.reload();
-                  }}
-                  className="text-[1.219rem]/[1.44] sm:text-[1.381rem]/[1.553] text-[#7a5c40] hover:text-[#1e1208] px-3 sm:px-4 py-1.5 rounded-full hover:bg-[#1e1208]/5 transition-colors"
-                >
-                  {t('home.signOut')}
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={() => router.push(`/login?igreja=${encodeURIComponent(igrejaSlug)}`)}
-                className="text-[1.219rem]/[1.44] sm:text-[1.381rem]/[1.553] text-[#1e1208] border border-[#1e1208]/25 hover:border-[#1e1208]/50 hover:bg-[#1e1208]/5 px-4 sm:px-5 py-1.5 rounded-full transition-colors whitespace-nowrap"
-              >
-                {t('home.signIn')}
-              </button>
-            )}
-          </div>
+  // Pastoral longa ao lado da liturgia deixaria meia página em branco: vai para
+  // uma folha só dela, em colunas, como num jornal.
+  const pastoralLonga =
+    (secaoPastoral?.itens ?? []).reduce((total, item) => total + item.conteudo.length, 0) > 1500;
+
+  // Numeração das páginas: a capa é a primeira e não leva número.
+  const paginas = [
+    secaoLiturgia ? 'liturgia' : null,
+    secaoPastoral ? 'pastoral' : null,
+    secoesVida.length > 0 ? 'vida' : null,
+    secaoMeditacao ? 'meditacao' : null,
+    'contracapa',
+  ].filter(Boolean);
+  const numeroPagina = (pagina: string) => paginas.indexOf(pagina) + 2;
+
+  const botaoOuvir = (titulo: string) =>
+    leitor.suportado ? (
+      <button
+        type="button"
+        data-nao-ler
+        onClick={(event) => leitor.ouvir(event.currentTarget.closest<HTMLElement>('[data-pagina]'))}
+        aria-label={`${tr('Ouvir', 'Escuchar', 'Listen to')}: ${titulo}`}
+        className={`${botaoDiscreto} print:hidden`}
+      >
+        <Volume2 className="h-5 w-5" aria-hidden />
+        {tr('Ouvir', 'Escuchar', 'Listen')}
+      </button>
+    ) : null;
+
+  const renderTituloPagina = (titulo: string) => (
+    <header className="mb-7 text-center">
+      <h2 className="font-fell text-[calc(1.1rem+1rem/var(--boletim-zoom,1))] leading-tight text-[#1e1208] break-words sm:text-[2.5rem]">{titulo}</h2>
+      <Ornamento className="mt-2" />
+      {botaoOuvir(titulo)}
+    </header>
+  );
+
+  const renderTituloParte = (titulo: string) => (
+    <h3 className="text-center font-fell text-[1.75rem] leading-tight text-[#8b2a1d] break-words">{titulo}</h3>
+  );
+
+  const linhaPontilhada = 'flex flex-wrap items-baseline gap-x-2 py-1.5 text-[22px] leading-snug text-[#2a1a0e]';
+  const valorLinha = 'ml-auto max-w-full text-right italic break-words';
+
+  const renderLinhaLiturgia = (linha: string, chave: string) => {
+    const cantico = extrairCanticoLinha(linha);
+    if (cantico) {
+      return (
+        <div key={chave} data-ler className={linhaPontilhada}>
+          <span>{cantico.rotulo}</span>
+          <Pontilhado />
+          <button
+            type="button"
+            onClick={() => setCanticoAbertoRef({ nome: cantico.nome, numero: cantico.numero, rotulo: cantico.rotulo })}
+            className={`${valorLinha} text-[#8b2a1d] underline decoration-[#8b2a1d]/40 underline-offset-4 hover:decoration-[#8b2a1d]`}
+          >
+            {cantico.nome}
+            {cantico.numero ? ` (${cantico.numero})` : ''}
+            {cantico.tom ? ` (${cantico.tom})` : ''}
+          </button>
         </div>
-      </header>
+      );
+    }
 
-      <main className="max-w-6xl mx-auto px-3 pb-16 pt-[88px] sm:px-6 sm:pt-[100px]">
-        <section className={`fade-up -mx-3 sm:mx-0 sm:mt-6 px-6 py-10 sm:px-14 sm:py-14 text-center ${folha}`}>
-          <Cantoneiras />
-          <p className="font-fell text-[1.056rem]/[1.415] sm:text-[1.219rem]/[1.44] tracking-[0.35em] text-[#8b2a1d]">
-            Post Tenebras Lux
-          </p>
+    const partes = extrairTextoMarcadorLista(linha) ? null : separarRotuloValor(linha);
+    if (partes) {
+      return (
+        <TextoComPassagens
+          key={chave}
+          texto={partes.valor}
+          locale={locale}
+          className={`${linhaPontilhada} [&>span:last-child]:ml-auto [&>span:last-child]:max-w-full [&>span:last-child]:text-right [&>span:last-child]:italic`}
+          renderTexto={parseInlinePastoral}
+          prefixo={
+            <>
+              <span>{parseInlinePastoral(partes.rotulo)}</span>
+              <Pontilhado />
+            </>
+          }
+        />
+      );
+    }
 
-          {logoIgrejaUrl && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={logoIgrejaUrl}
-              alt={`Logo ${nomeExibicaoIgreja}`}
-              className="mx-auto mt-6 h-20 w-20 sm:h-24 sm:w-24 rounded-full object-cover bg-white ring-1 ring-[#1e1208]/20 ring-offset-4 ring-offset-[#fffcf4] shadow-[0_8px_24px_-10px_rgba(30,18,8,0.35)]"
-            />
+    return (
+      <div key={chave} className="py-1">
+        {renderBlocoTexto(linha, 'default', true)}
+      </div>
+    );
+  };
+
+  // Muitos pedidos de oração: ocupam a largura toda, em colunas.
+  const ehListaLonga = (secao: BoletimSecao) =>
+    isPedidosOracaoSection(secao) && secao.itens.some((item) => item.conteudo.split('\n').length > 6);
+
+  const paginaBase = 'flex min-w-0 flex-col bg-[#fffcf4] px-[calc(1.35rem/var(--boletim-zoom,1))] pb-7 pt-12 sm:px-[calc(3rem/var(--boletim-zoom,1))] sm:pt-14';
+  const gradePartes =
+    'grid items-start gap-x-16 gap-y-12 [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]';
+
+  return (
+    <div
+      className={`boletim ${leitura.variable} min-h-screen overflow-x-clip bg-[#ddd7cd] font-garamond text-[#2a1a0e]`}
+      data-letra={preferencias.letraSimples ? 'simples' : undefined}
+      data-espaco={preferencias.espacoAmplo ? 'amplo' : undefined}
+      data-contraste={preferencias.altoContraste ? 'alto' : undefined}
+      style={{ '--boletim-zoom': TAMANHOS_LETRA[preferencias.tamanho] } as React.CSSProperties}
+    >
+      <AcessibilidadeBoletim locale={locale} preferencias={preferencias} onAlterar={alterarPreferencias} leitor={leitor} />
+
+      <main className="px-2.5 pb-28 pt-3 sm:px-6 sm:pt-10">
+        <div ref={folhasRef} className="boletim-folhas mx-auto flex max-w-[1120px] flex-col gap-4 sm:gap-9">
+          {/* Capa */}
+          <section data-pagina className={`fade-up flex flex-col items-center px-[calc(1.35rem/var(--boletim-zoom,1))] py-12 text-center sm:px-14 sm:py-14 ${folha}`}>
+            <Cantoneiras />
+            <p lang="la" className="font-fell text-[18px] tracking-[0.28em] text-[#8b2a1d] sm:text-[20px]">
+              Post Tenebras Lux
+            </p>
+
+            {logoIgrejaUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={logoIgrejaUrl}
+                alt={`Logo ${nomeExibicaoIgreja}`}
+                className="mt-6 h-24 w-24 rounded-full bg-white object-cover ring-1 ring-[#1e1208]/20 ring-offset-4 ring-offset-[#fffcf4] sm:h-28 sm:w-28"
+              />
+            )}
+
+            <h1 className="mt-6 max-w-[760px] text-balance font-fell text-[calc(2.5rem/var(--boletim-zoom,1))] leading-[1.1] text-[#1e1208] break-words sm:text-[3.6rem]">
+              {nomeExibicaoIgreja}
+            </h1>
+            <Ornamento className="my-5" />
+            <p className="text-[24px] italic leading-snug text-[#5a4030] sm:text-[26px]">
+              {dataEdicao || t('home.publicBulletin')}
+            </p>
+
+            {secaoImagem?.itens[0] ? (
+              <Image
+                src={secaoImagem.itens[0].conteudo}
+                alt={tr('Tema do boletim', 'Tema del boletín', 'Bulletin theme')}
+                width={1600}
+                height={1200}
+                unoptimized
+                loading="eager"
+                className="mt-8 h-auto max-h-[34rem] w-full max-w-3xl rounded-sm object-contain"
+              />
+            ) : null}
+          </section>
+
+          {loading ? (
+            <div role="status" className="flex flex-col items-center gap-3 py-20">
+              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#8b2a1d] border-t-transparent" />
+              <p className="text-[20px] italic text-[#5a4030]">{tr('Carregando boletim...', 'Cargando boletín...', 'Loading bulletin...')}</p>
+            </div>
+          ) : (
+            <>
+              {boletimSecoes.length === 0 ? (
+                <div className={`flex flex-col items-center gap-3 px-4 py-16 text-center ${folha}`}>
+                  <Music className="h-10 w-10 text-[#1e1208]/25" aria-hidden />
+                  <p className="text-[22px] italic text-[#5a4030]">
+                    {tr(
+                      'O boletim desta igreja ainda não foi publicado.',
+                      'El boletín de esta iglesia aún no fue publicado.',
+                      "This church's bulletin has not been published yet."
+                    )}
+                  </p>
+                </div>
+              ) : null}
+
+              {/* Miolo: liturgia e palavra pastoral, lado a lado com a dobra no meio.
+                  A largura mínima em rem faz as páginas empilharem quando a letra aumenta. */}
+              {secaoLiturgia || (secaoPastoral && !pastoralLonga) ? (
+                <div className={`fade-up overflow-hidden ${folha}`}>
+                  <Cantoneiras />
+                  <div className="grid gap-px bg-[#1e1208]/15 [grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr))]">
+                    {secaoLiturgia ? (
+                      <section data-pagina className={paginaBase}>
+                        {renderTituloPagina(tr('Ordem do culto', 'Orden del culto', 'Order of service'))}
+                        <div className="mx-auto w-full max-w-2xl space-y-10">
+                          {agruparCardsLiturgia(secaoLiturgia.itens).map((card, _indice, cards) => (
+                            <div key={card.id}>
+                              {card.nome || cards.length > 1 ? (
+                                <p className="mb-4 text-center text-[22px] italic text-[#5a4030]">
+                                  {card.nome || tr('Liturgia', 'Liturgia', 'Liturgy')}
+                                </p>
+                              ) : null}
+
+                              {card.grupos.map((grupo) => {
+                                const linhas = grupo.publicos.flatMap((publico) =>
+                                  publico.split('\n').map((linha) => linha.trim()).filter(Boolean)
+                                );
+                                const internos = grupo.internos.filter(Boolean);
+
+                                return (
+                                  <div key={grupo.id} className={linhas.length > 0 ? 'pb-4 pt-2' : 'py-0.5'}>
+                                    {linhas.length > 0 ? (
+                                      <h3 className="mb-1 flex items-baseline gap-2 font-fell text-[22px] leading-snug text-[#8b2a1d]">
+                                        <span aria-hidden="true">¶</span>
+                                        <span className="min-w-0 break-words">{grupo.titulo}</span>
+                                      </h3>
+                                    ) : (
+                                      <div className="text-[22px] leading-snug text-[#1e1208]">
+                                        <TextoComPassagens texto={grupo.titulo} locale={locale} className="py-1.5" />
+                                      </div>
+                                    )}
+
+                                    {linhas.map((linha, indice) => renderLinhaLiturgia(linha, `${grupo.id}-${indice}`))}
+
+                                    {user && (internos.length > 0 || grupo.horario) ? (
+                                      <div data-nao-ler className="mt-2 border-l-2 border-[#1e1208]/20 bg-[#1e1208]/[0.03] px-4 py-2 text-[19px] text-[#5a4030]">
+                                        <p className="italic">
+                                          {tr('Interno, só para quem entrou no sistema', 'Interno, solo para quien inició sesión', 'Internal, signed-in users only')}
+                                          {grupo.horario ? ` · ${grupo.horario}` : ''}
+                                        </p>
+                                        {internos.map((corpo, indice) => (
+                                          <div key={`${grupo.id}-interno-${indice}`}>{renderBlocoTexto(corpo, 'muted')}</div>
+                                        ))}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                );
+                              })}
+
+                              <div data-nao-ler className="mt-3 text-center print:hidden">
+                                <button type="button" onClick={() => imprimirLiturgiaPdf(card)} className={botaoDiscreto}>
+                                  <Printer className="h-4 w-4" aria-hidden />
+                                  {tr('Imprimir liturgia', 'Imprimir liturgia', 'Print order of service')}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <Folio numero={numeroPagina('liturgia')} />
+                      </section>
+                    ) : null}
+
+                    {secaoPastoral && !pastoralLonga ? (
+                      <section data-pagina className={paginaBase}>
+                        {renderTituloPagina(getTituloSecao(secaoPastoral))}
+                        {secaoPastoral.itens.map((item) => (
+                          <div key={item.id}>{renderItemComImagem(secaoPastoral, item)}</div>
+                        ))}
+                        <Folio numero={numeroPagina('pastoral')} />
+                      </section>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+
+              {secaoPastoral && pastoralLonga ? (
+                <section data-pagina className={`fade-up overflow-hidden ${folha}`}>
+                  <Cantoneiras />
+                  <div className={paginaBase}>
+                    {renderTituloPagina(getTituloSecao(secaoPastoral))}
+                    <div className="[column-gap:5rem] [column-rule:1px_solid_rgb(30_18_8/0.15)] [columns:2_24rem] [&_:is(h2,h3,h4)]:break-after-avoid">
+                      {secaoPastoral.itens.map((item) => (
+                        <div key={item.id}>{renderItemComImagem(secaoPastoral, item)}</div>
+                      ))}
+                    </div>
+                    <Folio numero={numeroPagina('pastoral')} />
+                  </div>
+                </section>
+              ) : null}
+
+              {secoesVida.length > 0 ? (
+                <section data-pagina className={`fade-up overflow-hidden ${folha}`}>
+                  <Cantoneiras />
+                  <div className={paginaBase}>
+                    {renderTituloPagina(tr('Vida da igreja', 'Vida de la iglesia', 'Church life'))}
+                    <div className={gradePartes}>
+                      {secoesVida.map((secao) => (
+                        <div key={secao.id} className={`min-w-0 ${ehListaLonga(secao) ? 'col-span-full' : ''}`}>
+                          {renderTituloParte(getTituloSecao(secao))}
+                          <Ornamento pequeno className="mb-3 mt-1" />
+                          <div className="divide-y divide-dotted divide-[#1e1208]/25">
+                            {secao.itens.map((item) => (
+                              <div
+                                key={item.id}
+                                className={`py-4 first:pt-1 ${
+                                  ehListaLonga(secao) && item.conteudo.split('\n').length > 6 ? '[column-gap:4rem] [columns:3_17rem]' : ''
+                                }`}
+                              >
+                                {renderItemComImagem(secao, item)}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <Folio numero={numeroPagina('vida')} />
+                  </div>
+                </section>
+              ) : null}
+
+              {secaoMeditacao ? (
+                <section data-pagina className={`fade-up overflow-hidden ${folha}`}>
+                  <Cantoneiras />
+                  <div className={paginaBase}>
+                    {renderTituloPagina(getTituloSecao(secaoMeditacao))}
+                    <div className="mx-auto w-full max-w-3xl">
+                      {secaoMeditacao.itens.map((item) => (
+                        <div key={item.id}>{renderItemComImagem(secaoMeditacao, item)}</div>
+                      ))}
+                    </div>
+                    <Folio numero={numeroPagina('meditacao')} />
+                  </div>
+                </section>
+              ) : null}
+            </>
           )}
 
-          <h2 className="mt-6 font-fell text-[2.6rem] sm:text-[3.9rem]/[1] lg:text-[4.55rem] leading-[1.1] text-[#1e1208] break-words">
-            {nomeExibicaoIgreja}
-          </h2>
-
-          <Ornamento className="my-5 sm:my-6" />
-
-          <p className="italic text-[1.544rem]/[1.474] sm:text-[1.625rem]/[1.4] text-[#5a4030] break-words">
-            {dataEdicao ? t('home.editionOf', { date: dataEdicao }) : t('home.publicBulletin')}
-          </p>
-          <p className="mt-2 inline-flex items-start justify-center gap-1.5 text-[20px] sm:text-[1.381rem]/[1.553] text-[#7a5c40] break-words">
-            <MapPin className="w-4 h-4 mt-1 flex-shrink-0" />
-            <span className="break-words">{enderecoFormatado || localizacao || t('home.locationUnknown')}</span>
-          </p>
-
-          <div className="mt-8 grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:justify-center sm:gap-3">
-            <Link
-              href={pedidosPastoraisHref}
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-[#365c4d] hover:bg-[#28463b] px-6 py-2.5 text-[1.381rem]/[1.553] sm:text-[1.544rem]/[1.474] text-[#fffcf4] shadow-[0_10px_24px_-10px_rgba(54,92,77,0.6)] transition-all duration-200 hover:-translate-y-0.5 sm:min-w-[200px]"
-            >
-              <span className="truncate">{tr('Pedidos de oração', 'Pedidos de oración', 'Prayer requests')}</span>
-              <ArrowRight className="w-4 h-4 flex-shrink-0" />
-            </Link>
-            {temApresentacaoIgreja ? (
-              <button
-                type="button"
-                onClick={() => setSobreIgrejaAberto((valorAtual) => !valorAtual)}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-[#1e1208]/25 px-6 py-2.5 text-[1.381rem]/[1.553] sm:text-[1.544rem]/[1.474] text-[#1e1208] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1e1208]/50 hover:bg-[#1e1208]/[0.03] sm:min-w-[200px]"
-              >
-                <span className="truncate">{sobreIgrejaAberto
-                    ? tr('Ocultar sobre a igreja', 'Ocultar sobre la iglesia', 'Hide about the church')
-                    : tr('Sobre a igreja', 'Sobre la iglesia', 'About the church')}</span>
-                <ArrowRight className={`w-4 h-4 flex-shrink-0 transition-transform ${sobreIgrejaAberto ? 'rotate-90' : ''}`} />
-              </button>
-            ) : null}
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[20px]">
-            <button
-              onClick={compartilharBoletimWhatsApp}
-              disabled={!igrejaSelecionada}
-              className="inline-flex items-center gap-1.5 italic text-[#7a5c40] hover:text-[#8b2a1d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              <MessageCircle className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>{t('home.shareWhatsApp')}</span>
-            </button>
-            <button
-              onClick={copiarLinkBoletim}
-              disabled={!igrejaSelecionada}
-              className="inline-flex items-center gap-1.5 italic text-[#7a5c40] hover:text-[#8b2a1d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              {linkCopiado ? (
-                <Check className="w-3.5 h-3.5 flex-shrink-0" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 flex-shrink-0" />
-              )}
-              <span>{linkCopiado ? t('home.linkCopied') : t('home.copyLink')}</span>
-            </button>
-            <Link
-              href={boletinsAnterioresHref}
-              className="inline-flex items-center gap-1.5 italic text-[#7a5c40] hover:text-[#8b2a1d] transition-colors"
-            >
-              <span>{t('home.pastBulletins')}</span>
-            </Link>
-            <Link
-              href={recursosHref}
-              className="inline-flex items-center gap-1.5 italic text-[#7a5c40] hover:text-[#8b2a1d] transition-colors"
-            >
-              <Library className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>{t('home.resources')}</span>
-            </Link>
-            {/* A biblioteca só tem os textos em português. */}
-            {locale === 'pt' ? (
-              <Link
-                href="/confissoes"
-                className="inline-flex items-center gap-1.5 italic text-[#7a5c40] hover:text-[#8b2a1d] transition-colors"
-              >
-                <ScrollText className="w-3.5 h-3.5 flex-shrink-0" />
-                <span>Confissões e Catecismos</span>
-              </Link>
-            ) : null}
-            {podeInstalar ? (
-              <button
-                type="button"
-                onClick={instalarApp}
-                className="inline-flex items-center gap-1.5 italic text-[#365c4d] hover:text-[#8b2a1d] transition-colors"
-              >
-                <Smartphone className="w-3.5 h-3.5 flex-shrink-0" />
-                <span>{tr('Instalar app', 'Instalar app', 'Install app')}</span>
-              </button>
-            ) : null}
-          </div>
-          {dicaIosAberta ? (
-            <p className="mx-auto mt-4 max-w-md border-t border-dotted border-[#1e1208]/25 pt-4 italic text-[#5a4030]">
-              {tr('No iPhone, toque em', 'En el iPhone, toca', 'On iPhone, tap')}{' '}
-              <span className="not-italic">{tr('Compartilhar', 'Compartir', 'Share')}</span>{' '}
-              {tr('(o quadrado com a seta) e depois em', '(el cuadrado con la flecha) y luego', '(the square with the arrow), then')}{' '}
-              <span className="not-italic">
-                {tr('Adicionar à Tela de Início', 'Agregar a pantalla de inicio', 'Add to Home Screen')}
-              </span>
-              .
-            </p>
-          ) : null}
-        </section>
-
-        {user && (
-          <div className="mt-4 sm:mt-6 -mx-3 sm:mx-0 flex items-start gap-3 border-y sm:border border-[#1e1208]/10 bg-[#fffcf4]/70 px-4 py-3 sm:rounded-md">
-            <Eye className="w-4 h-4 text-[#7a5c40] flex-shrink-0 mt-1" />
-            <p className="italic text-[20px] text-[#5a4030]">
-              {tr(
-                'Logado. O painel administrativo segue disponível para a gestão interna da igreja selecionada.',
-                'Sesión iniciada. El panel administrativo sigue disponible para la gestión interna de la iglesia seleccionada.',
-                'Signed in. The admin panel is still available to manage the selected church.'
-              )}
-            </p>
-          </div>
-        )}
-
-        {!loading && temApresentacaoIgreja && sobreIgrejaAberto && (
-          <section
-            ref={sobreIgrejaRef}
-            id="sobre-igreja"
-            className={`fade-up -mx-3 sm:mx-0 mt-6 sm:mt-10 overflow-hidden ${folha}`}
-          >
-            <div className="grid gap-6 sm:gap-10 px-5 py-8 sm:px-10 sm:py-12 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)] xl:items-start">
-              <div className="space-y-5 min-w-0">
-                <div className="space-y-2">
-                  <p className="font-fell text-[1.056rem]/[1.415] sm:text-[1.219rem]/[1.44] tracking-[0.3em] text-[#8b2a1d]">
-                    {tr('Sobre a igreja', 'Sobre la iglesia', 'About the church')}
-                  </p>
-                  <h3 className="font-fell text-[2.438rem]/[1.2] sm:text-[2.925rem]/[1.111] leading-tight text-[#1e1208] break-words">
-                    {apresentacaoTitulo || nomeExibicaoIgreja}
-                  </h3>
-                </div>
-
-                <div className="space-y-4 text-[22px] sm:text-[23px] leading-[1.8] text-[#2a1a0e] break-words">
-                  {paragrafosApresentacao.map((paragrafo, index) => (
-                    <p key={`apresentacao-${index}`} className={index === 0 ? capitular : undefined}>{paragrafo}</p>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-4 min-w-0">
-                {galeriaApresentacao[0] ? (
-                  <Image
-                    src={galeriaApresentacao[0]}
-                    alt={apresentacaoTitulo || nomeExibicaoIgreja}
-                    width={1600}
-                    height={1100}
-                    unoptimized
-                    className="h-56 sm:h-[22rem] w-full rounded-sm object-cover ring-1 ring-[#1e1208]/15 ring-offset-4 ring-offset-[#fffcf4] sepia-[.15]"
-                  />
+          {/* Contracapa: horários, contato e todos os links. Fora do carregamento,
+              para "Entrar" funcionar mesmo se o boletim falhar. */}
+          <section data-pagina className={`fade-up overflow-hidden ${folha}`}>
+            <Cantoneiras />
+            <div className={paginaBase}>
+              <div className="grid items-start gap-x-14 gap-y-12 [grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))]">
+                {agendaCultos.length > 0 || enderecoFormatado || localizacao ? (
+                  <div className="min-w-0">
+                    {renderTituloParte(tr('Nossos cultos', 'Nuestros cultos', 'Our services'))}
+                    <Ornamento pequeno className="mb-3 mt-1" />
+                    {agendaCultos.map((culto) => (
+                      <div key={culto.id} data-ler className="py-1">
+                        <div className={linhaPontilhada}>
+                          <span>{culto.nome}</span>
+                          <Pontilhado />
+                          <span className={valorLinha}>
+                            {formatarDiaSemana(culto.dia_semana)} {tr('às', 'a las', 'at')} {culto.horario.slice(0, 5)}
+                          </span>
+                        </div>
+                        {culto.descricao ? <p className="text-[20px] leading-snug text-[#5a4030]">{culto.descricao}</p> : null}
+                      </div>
+                    ))}
+                    <p className="mt-5 text-center text-[21px] italic leading-snug text-[#5a4030]">
+                      {enderecoFormatado || localizacao}
+                    </p>
+                  </div>
                 ) : null}
 
-                {youtubeApresentacaoId ? (
-                  <div className="overflow-hidden rounded-sm bg-black ring-1 ring-[#1e1208]/15 ring-offset-4 ring-offset-[#fffcf4]">
-                    <div className="aspect-video">
+                <nav className="min-w-0" aria-label={tr('Links da igreja', 'Enlaces de la iglesia', 'Church links')}>
+                  {renderTituloParte(tr('Fale conosco', 'Contáctanos', 'Get in touch'))}
+                  <Ornamento pequeno className="mb-3 mt-1" />
+                  <div className="divide-y divide-dotted divide-[#1e1208]/25">
+                    <Link href={pedidosPastoraisHref} className={linkCanal}>
+                      {tr('Pedir oração ou visita', 'Pedir oración o visita', 'Ask for prayer or a visit')}
+                      <ArrowRight className="h-5 w-5 flex-shrink-0" aria-hidden />
+                    </Link>
+                    {igrejaDetalhes?.telefone ? (
+                      <a href={`tel:${igrejaDetalhes.telefone}`} className={linkCanal}>
+                        <span className="min-w-0 break-words">{igrejaDetalhes.telefone}</span>
+                        <Phone className="h-5 w-5 flex-shrink-0" aria-hidden />
+                      </a>
+                    ) : null}
+                    {igrejaDetalhes?.email ? (
+                      <a href={`mailto:${igrejaDetalhes.email}`} className={linkCanal}>
+                        <span className="min-w-0 break-all">{igrejaDetalhes.email}</span>
+                        <Mail className="h-5 w-5 flex-shrink-0" aria-hidden />
+                      </a>
+                    ) : null}
+                    {igrejaDetalhes?.site ? (
+                      <a href={igrejaDetalhes.site} target="_blank" rel="noreferrer" className={linkCanal}>
+                        {tr('Site oficial', 'Sitio oficial', 'Website')}
+                        <ExternalLink className="h-5 w-5 flex-shrink-0" aria-hidden />
+                      </a>
+                    ) : null}
+                    {canalYoutubeUrl ? (
+                      <a href={canalYoutubeUrl} target="_blank" rel="noreferrer" className={linkCanal}>
+                        {tr('Cultos no YouTube', 'Cultos en YouTube', 'Services on YouTube')}
+                        <Youtube className="h-5 w-5 flex-shrink-0" aria-hidden />
+                      </a>
+                    ) : null}
+                    {podcastSpotifyUrl ? (
+                      <a href={podcastSpotifyUrl} target="_blank" rel="noreferrer" className={linkCanal}>
+                        {tr('Podcast no Spotify', 'Pódcast en Spotify', 'Podcast on Spotify')}
+                        <Podcast className="h-5 w-5 flex-shrink-0" aria-hidden />
+                      </a>
+                    ) : null}
+                    {redesSociais
+                      .filter(
+                        (rede) =>
+                          !(rede.tipo === 'youtube' && canalYoutubeUrl) && !(rede.tipo === 'spotify' && podcastSpotifyUrl)
+                      )
+                      .map((rede) => (
+                        <a key={rede.id} href={rede.url} target="_blank" rel="noreferrer" className={linkCanal}>
+                          <span className="capitalize">{rede.tipo}</span>
+                          <ExternalLink className="h-5 w-5 flex-shrink-0" aria-hidden />
+                        </a>
+                      ))}
+                  </div>
+                </nav>
+
+                <nav className="min-w-0" aria-label={tr('Mais do boletim', 'Más del boletín', 'More from the bulletin')}>
+                  {renderTituloParte(tr('Mais', 'Más', 'More'))}
+                  <Ornamento pequeno className="mb-3 mt-1" />
+                  <div className="divide-y divide-dotted divide-[#1e1208]/25">
+                    {temApresentacaoIgreja ? (
+                      <button
+                        type="button"
+                        aria-expanded={sobreIgrejaAberto}
+                        onClick={() => setSobreIgrejaAberto((valorAtual) => !valorAtual)}
+                        className={linkCanal}
+                      >
+                        {tr('Sobre a igreja', 'Sobre la iglesia', 'About the church')}
+                        <ChevronDown className={`h-5 w-5 flex-shrink-0 transition-transform ${sobreIgrejaAberto ? 'rotate-180' : ''}`} aria-hidden />
+                      </button>
+                    ) : null}
+                    <button type="button" onClick={compartilharBoletimWhatsApp} disabled={!igrejaSelecionada} className={`${linkCanal} disabled:opacity-40`}>
+                      {t('home.shareWhatsApp')}
+                      <MessageCircle className="h-5 w-5 flex-shrink-0" aria-hidden />
+                    </button>
+                    <button type="button" onClick={copiarLinkBoletim} disabled={!igrejaSelecionada} className={`${linkCanal} disabled:opacity-40`}>
+                      <span aria-live="polite">{linkCopiado ? t('home.linkCopied') : t('home.copyLink')}</span>
+                      {linkCopiado ? <Check className="h-5 w-5 flex-shrink-0" aria-hidden /> : <Copy className="h-5 w-5 flex-shrink-0" aria-hidden />}
+                    </button>
+                    <Link href={boletinsAnterioresHref} className={linkCanal}>
+                      {t('home.pastBulletins')}
+                      <ArrowRight className="h-5 w-5 flex-shrink-0" aria-hidden />
+                    </Link>
+                    <Link href={recursosHref} className={linkCanal}>
+                      {t('home.resources')}
+                      <Library className="h-5 w-5 flex-shrink-0" aria-hidden />
+                    </Link>
+                    {/* A biblioteca só tem os textos em português. */}
+                    {locale === 'pt' ? (
+                      <Link href="/confissoes" className={linkCanal}>
+                        Confissões e Catecismos
+                        <ScrollText className="h-5 w-5 flex-shrink-0" aria-hidden />
+                      </Link>
+                    ) : null}
+                    {podeInstalar ? (
+                      <button type="button" onClick={instalarApp} className={linkCanal}>
+                        {tr('Instalar app', 'Instalar app', 'Install app')}
+                        <Smartphone className="h-5 w-5 flex-shrink-0" aria-hidden />
+                      </button>
+                    ) : null}
+                    {dicaIosAberta ? (
+                      <p className="py-3 text-[20px] italic text-[#5a4030]">
+                        {tr(
+                          'No iPhone, toque em Compartilhar (o quadrado com a seta) e depois em Adicionar à Tela de Início.',
+                          'En el iPhone, toca Compartir (el cuadrado con la flecha) y luego Agregar a pantalla de inicio.',
+                          'On iPhone, tap Share (the square with the arrow), then Add to Home Screen.'
+                        )}
+                      </p>
+                    ) : null}
+                    {user ? (
+                      <>
+                        <button type="button" onClick={() => router.push('/admin')} className={linkCanal}>
+                          {t('home.panel')}
+                          <ArrowRight className="h-5 w-5 flex-shrink-0" aria-hidden />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await signOut();
+                            window.location.reload();
+                          }}
+                          className={linkCanal}
+                        >
+                          {t('home.signOut')}
+                          <LogOut className="h-5 w-5 flex-shrink-0" aria-hidden />
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => router.push(`/login?igreja=${encodeURIComponent(igrejaSlug)}`)}
+                        className={linkCanal}
+                      >
+                        {t('home.signIn')}
+                        <LogIn className="h-5 w-5 flex-shrink-0" aria-hidden />
+                      </button>
+                    )}
+                  </div>
+                </nav>
+              </div>
+
+              {!loading && temApresentacaoIgreja && sobreIgrejaAberto ? (
+                <section ref={sobreIgrejaRef} id="sobre-igreja" className="mx-auto mt-12 w-full max-w-3xl scroll-mt-6 space-y-6">
+                  {renderTituloParte(apresentacaoTitulo || nomeExibicaoIgreja)}
+                  <div className="space-y-4 text-[22px] leading-[1.75] break-words sm:text-[23px]">
+                    {paragrafosApresentacao.map((paragrafo, index) => (
+                      <p key={`apresentacao-${index}`} className={index === 0 ? capitular : undefined}>{paragrafo}</p>
+                    ))}
+                  </div>
+                  {youtubeApresentacaoId ? (
+                    <div className="aspect-video overflow-hidden rounded-sm bg-black">
                       <iframe
                         title={`${tr('Apresentação de', 'Presentación de', 'Introducing')} ${nomeExibicaoIgreja}`}
                         src={`https://www.youtube.com/embed/${youtubeApresentacaoId}`}
@@ -1804,360 +1953,31 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                         className="h-full w-full border-0"
                       />
                     </div>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-
-            {galeriaApresentacao.length > 1 ? (
-              <div className="border-t border-[#1e1208]/10 px-5 py-5 sm:px-10 sm:py-8">
-                <div className="grid gap-4 grid-cols-2 xl:grid-cols-4">
-                  {galeriaApresentacao.slice(1).map((foto, index) => (
+                  ) : null}
+                  {galeriaApresentacao.map((foto, index) => (
                     <Image
                       key={`${foto}-${index}`}
                       src={foto}
-                      alt={`${nomeExibicaoIgreja} ${index + 2}`}
-                      width={1200}
-                      height={800}
+                      alt={`${nomeExibicaoIgreja} ${index + 1}`}
+                      width={1600}
+                      height={1100}
                       unoptimized
-                      className="h-28 sm:h-40 w-full rounded-sm object-cover ring-1 ring-[#1e1208]/15 sepia-[.15]"
+                      className="h-auto w-full rounded-sm"
                     />
                   ))}
-                </div>
-              </div>
-            ) : null}
+                </section>
+              ) : null}
+
+              <footer className="mt-12 text-center">
+                <Ornamento />
+                <p lang="la" className="mt-3 font-fell text-[1.6rem] text-[#1e1208]">Soli Deo Gloria</p>
+                <p aria-hidden="true" className="mt-1 text-[18px] italic text-[#7a5c40]">OIKOS Hub</p>
+              </footer>
+              <Folio numero={numeroPagina('contracapa')} />
+            </div>
           </section>
-        )}
-
-        {loading && (
-          <div className="flex flex-col items-center py-24 gap-3">
-            <div className="w-8 h-8 border-2 border-[#8b2a1d] border-t-transparent rounded-full animate-spin" />
-            <p className="italic text-[#7a5c40]">{tr('Carregando boletim...', 'Cargando boletín...', 'Loading bulletin...')}</p>
-          </div>
-        )}
-
-        {!loading && (
-          <div className="mt-10 sm:mt-14 grid gap-12 sm:gap-12 xl:grid-cols-[minmax(0,1.72fr)_300px] xl:items-start">
-            <section className="space-y-12 sm:space-y-16 min-w-0">
-              {boletimSecoes.length === 0 ? (
-                <div className={`flex flex-col items-center gap-3 py-16 sm:py-24 px-4 text-center ${folha}`}>
-                  <Music className="w-10 h-10 text-[#1e1208]/25" />
-                  <p className="italic text-[#7a5c40]">
-                    {tr(
-                      'Nenhuma seção de boletim publicada para esta igreja.',
-                      'Esta iglesia aún no publicó secciones del boletín.',
-                      'This church has not published any bulletin sections yet.'
-                    )}
-                  </p>
-                </div>
-              ) : (
-                boletimSecoes.map((secao) => (
-                  <article
-                    key={secao.id}
-                    id={`secao-${secao.id}`}
-                    className="fade-up space-y-5 sm:space-y-6 scroll-mt-28 sm:scroll-mt-32"
-                  >
-                    {!isImageSection(secao) && (
-                      <div className="text-center px-2">
-                        <p className="font-fell text-[1.219rem]/[1.44] sm:text-[1.381rem]/[1.553] tracking-[0.3em] text-[#8b2a1d]">
-                          {paraRomano(numeracaoSecoesVisiveis.get(secao.id) ?? 0)}
-                        </p>
-                        <h3 className="mt-1 font-fell text-[2.21rem] sm:text-[2.73rem] leading-tight text-[#1e1208] break-words">
-                          {getTituloSecao(secao)}
-                        </h3>
-                        <Ornamento className="mt-3" />
-                      </div>
-                    )}
-
-                    {secao.itens.length === 0 ? (
-                      <p className="text-center italic text-[#7a5c40]">
-                        {tr('Sem itens publicados nesta seção.', 'Sin elementos publicados en esta sección.', 'Nothing published in this section yet.')}
-                      </p>
-                    ) : isLiturgiaSection(secao) ? (
-                      <div className="space-y-6">
-                        {agruparCardsLiturgia(secao.itens).map((card) => (
-                          <div
-                            key={card.id}
-                            className={`px-6 py-6 sm:px-10 sm:py-9 ${folha}`}
-                          >
-                            <div className="space-y-0">
-                              <div className="relative border-b border-[#1e1208]/15 pb-4 text-center">
-                                <p className="font-fell text-[1.625rem]/[1.4] sm:text-[1.95rem]/[1.333] text-[#1e1208] px-12">
-                                  {getTituloCardLiturgia(card.nome, tr('Liturgia', 'Liturgia', 'Liturgy'))}
-                                </p>
-                                <button
-                                  type="button"
-                                  onClick={() => imprimirLiturgiaPdf(card)}
-                                  title={tr('Imprimir PDF', 'Imprimir PDF', 'Print PDF')}
-                                  className="absolute right-0 top-0 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[1.219rem]/[1.44] italic text-[#7a5c40] transition-colors hover:bg-[#1e1208]/5 hover:text-[#8b2a1d]"
-                                >
-                                  <Printer className="h-3.5 w-3.5" />
-                                  <span className="hidden sm:inline">PDF</span>
-                                </button>
-                              </div>
-
-                              {card.grupos.map((grupo, itemIndex) => (
-                                <div
-                                  key={grupo.id}
-                                  className={`py-5 ${itemIndex > 0 ? 'border-t border-dotted border-[#1e1208]/20' : ''}`}
-                                >
-                                  <div className="space-y-3">
-                                    <div className="flex items-baseline gap-2 text-[22px] sm:text-[1.544rem]/[1.474] font-semibold leading-snug text-[#1e1208]">
-                                      <span className="text-[#8b2a1d] font-normal" aria-hidden>¶</span>
-                                      <div className="min-w-0 flex-1">
-                                        <TextoComPassagens texto={grupo.titulo} locale={locale} renderTexto={(t) => t} />
-                                      </div>
-                                    </div>
-
-                                    {grupo.publicos.length > 0 ? (
-                                      <div className="space-y-2 pl-5">
-                                        {grupo.publicos.map((corpo, corpoIndex) =>
-                                          corpo ? (
-                                            <div key={`${grupo.id}-publico-${corpoIndex}`}>
-                                              {renderBlocoTexto(corpo, 'default', true)}
-                                            </div>
-                                          ) : null
-                                        )}
-                                      </div>
-                                    ) : null}
-
-                                    {user && (grupo.internos.length > 0 || grupo.horario) ? (
-                                      <div className="ml-5 rounded-sm border-l-2 border-[#1e1208]/15 bg-[#1e1208]/[0.03] px-4 py-3">
-                                        <div className="flex flex-wrap items-baseline gap-2">
-                                          <p className="font-fell text-[1.056rem]/[1.415] tracking-[0.25em] text-[#7a5c40]">
-                                            {tr('Interno', 'Interno', 'Internal')}
-                                          </p>
-                                          <p className="italic text-[1.219rem]/[1.44] text-[#7a5c40]/80">
-                                            {tr('Visível só para quem está logado', 'Visible solo para quien inició sesión', 'Only visible to signed-in users')}
-                                          </p>
-                                        </div>
-
-                                        {grupo.horario ? (
-                                          <p className="mt-2 text-[20px] text-[#7a5c40]">
-                                            {tr('Horário', 'Horario', 'Time')}: {grupo.horario}
-                                          </p>
-                                        ) : null}
-
-                                        {grupo.internos.length > 0 ? (
-                                          <div className="mt-3 space-y-2">
-                                            {grupo.internos.map((corpo, corpoIndex) =>
-                                              corpo ? (
-                                                <div key={`${grupo.id}-interno-${corpoIndex}`}>
-                                                  {renderBlocoTexto(corpo, 'muted')}
-                                                </div>
-                                              ) : null
-                                            )}
-                                          </div>
-                                        ) : null}
-                                      </div>
-                                    ) : null}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div
-                        className={`${folha} ${
-                          isPastoralSection(secao)
-                            ? 'px-6 py-8 sm:px-12 sm:py-12'
-                            : isInformativoSection(secao) || isNoticiasMesSection(secao)
-                              ? 'px-3 py-3 sm:px-5 sm:py-5'
-                              : 'px-6 py-6 sm:px-10 sm:py-9'
-                        }`}
-                      >
-                        {isPastoralSection(secao) ? <Cantoneiras /> : null}
-                        <div
-                          className={
-                            isInformativoSection(secao) || isNoticiasMesSection(secao)
-                              ? 'space-y-2'
-                              : 'space-y-0'
-                          }
-                        >
-                          {secao.itens.map((item, itemIndex) => (
-                            <div
-                              key={item.id}
-                              className={
-                                isInformativoSection(secao) || isNoticiasMesSection(secao)
-                                  ? ''
-                                  : `${isPastoralSection(secao) ? 'py-0' : 'py-4 sm:py-5'} ${itemIndex > 0 ? 'border-t border-dotted border-[#1e1208]/20' : ''}`
-                              }
-                            >
-                              {isImageSection(secao) ? (
-                                <Image
-                                  src={item.conteudo}
-                                  alt={secao.titulo}
-                                  width={1600}
-                                  height={1200}
-                                  unoptimized
-                                  className="h-auto w-full rounded-sm bg-white"
-                                />
-                              ) : (
-                                renderItemConteudo(secao, item.conteudo, item.imagem_url, item.id)
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </article>
-                ))
-              )}
-            </section>
-
-            <aside className="fade-up space-y-6 min-w-0 xl:sticky xl:top-28">
-              <section className={`p-6 sm:p-7 ${folha}`}>
-                <div className="mb-4 text-center">
-                  <h3 className="font-fell text-[1.625rem]/[1.4] text-[#1e1208]">{tr('Agenda', 'Agenda', 'Schedule')}</h3>
-                  <Ornamento className="mt-2" pequeno />
-                </div>
-
-                {agendaCultos.length === 0 ? (
-                  <p className="text-center italic text-[#7a5c40]">
-                    {tr('Nenhum culto configurado para esta igreja.', 'Esta iglesia aún no configuró sus cultos.', 'No services set up for this church yet.')}
-                  </p>
-                ) : (
-                  <div className="space-y-1">
-                    {agendaCultos.map((culto) => (
-                      <div
-                        key={culto.id}
-                        className="border-t border-dotted border-[#1e1208]/20 px-1 py-3 first:border-t-0 first:pt-0"
-                      >
-                        <p className="text-[22px] font-semibold text-[#1e1208]">{culto.nome}</p>
-                        <p className="italic text-[20px] text-[#8b2a1d] mt-0.5">
-                          {culto.dia_semana} às {culto.horario.slice(0, 5)}
-                        </p>
-                        {culto.descricao && (
-                          <p className="text-[20px] text-[#5a4030] mt-1.5">{culto.descricao}</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section className={`p-6 sm:p-7 ${folha}`}>
-                <div className="mb-4 text-center">
-                  <h3 className="font-fell text-[1.625rem]/[1.4] text-[#1e1208]">{tr('Canais', 'Canales', 'Connect')}</h3>
-                  <Ornamento className="mt-2" pequeno />
-                </div>
-
-                <div className="divide-y divide-dotted divide-[#1e1208]/20">
-                  {igrejaDetalhes?.site && (
-                    <a href={igrejaDetalhes.site} target="_blank" rel="noreferrer" className={linkCanal}>
-                      <span className="truncate">{tr('Site oficial', 'Sitio oficial', 'Website')}</span>
-                      <ExternalLink className="w-4 h-4 flex-shrink-0" />
-                    </a>
-                  )}
-                  {igrejaDetalhes?.email && (
-                    <a href={`mailto:${igrejaDetalhes.email}`} className={linkCanal}>
-                      <span className="truncate min-w-0">{igrejaDetalhes.email}</span>
-                      <ExternalLink className="w-4 h-4 flex-shrink-0" />
-                    </a>
-                  )}
-                  {igrejaDetalhes?.telefone && (
-                    <a href={`tel:${igrejaDetalhes.telefone}`} className={linkCanal}>
-                      <span className="truncate min-w-0">{igrejaDetalhes.telefone}</span>
-                      <Phone className="w-4 h-4 flex-shrink-0" />
-                    </a>
-                  )}
-                  {redesSociais.map((rede) => (
-                    <a key={rede.id} href={rede.url} target="_blank" rel="noreferrer" className={linkCanal}>
-                      <span className="capitalize truncate min-w-0">{rede.tipo}</span>
-                      <ExternalLink className="w-4 h-4 flex-shrink-0" />
-                    </a>
-                  ))}
-                  {!igrejaDetalhes?.site &&
-                    !igrejaDetalhes?.email &&
-                    !igrejaDetalhes?.telefone &&
-                    redesSociais.length === 0 && (
-                      <p className="text-center italic text-[#7a5c40]">
-                        {tr('Nenhum canal público cadastrado.', 'No hay canales públicos registrados.', 'No public contact channels yet.')}
-                      </p>
-                    )}
-                </div>
-              </section>
-
-              <section className={`p-6 sm:p-7 text-center ${folha}`}>
-                <p className="font-fell text-[1.056rem]/[1.415] tracking-[0.3em] text-[#8b2a1d]">
-                  {tr('Atendimento', 'Atención', 'Pastoral care')}
-                </p>
-                <h3 className="mt-2 font-fell text-[1.625rem]/[1.4] text-[#1e1208]">
-                  {tr('Quer compartilhar um pedido?', '¿Quieres compartir una petición?', 'Would you like to share a request?')}
-                </h3>
-                <p className="mt-2 italic text-[20px] leading-[1.95rem] text-[#5a4030]">
-                  {tr(
-                    'Envie um pedido de oração, aconselhamento ou visita.',
-                    'Envía un pedido de oración, consejería o visita.',
-                    'Send a request for prayer, counselling or a visit.'
-                  )}
-                </p>
-                <Link
-                  href={pedidosPastoraisHref}
-                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#365c4d] px-5 py-2 text-[1.381rem]/[1.553] text-[#fffcf4] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#28463b]"
-                >
-                  {tr('Abrir pedidos', 'Abrir pedidos', 'Open requests')}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </section>
-            </aside>
-          </div>
-        )}
-
-        {!loading && (canalYoutubeUrl || podcastSpotifyUrl) && (
-          <div
-            className={`fade-up -mx-3 sm:mx-0 mt-12 sm:mt-16 grid gap-4 sm:gap-6 ${
-              canalYoutubeUrl && podcastSpotifyUrl ? 'lg:grid-cols-2' : ''
-            }`}
-          >
-            {canalYoutubeUrl && (
-              <CartaoCanalMidia
-                href={canalYoutubeUrl}
-                icone={<Youtube className="h-8 w-8 sm:h-10 sm:w-10" strokeWidth={1.75} />}
-                cor="#c4302b"
-                corHover="#a32622"
-                rubrica={tr('Cultos no YouTube', 'Cultos en YouTube', 'Services on YouTube')}
-                titulo={tr('Siga o nosso canal', 'Sigue nuestro canal', 'Follow our channel')}
-                texto={tr(
-                  'Assista aos cultos, reveja as pregações e ative as notificações para não perder nenhuma transmissão.',
-                  'Mira los cultos, vuelve a ver las predicaciones y activa las notificaciones para no perderte ninguna transmisión.',
-                  'Watch our services, catch up on sermons and turn on notifications so you never miss a livestream.'
-                )}
-                acao={tr('Inscrever-se', 'Suscribirse', 'Subscribe')}
-              />
-            )}
-            {podcastSpotifyUrl && (
-              <CartaoCanalMidia
-                href={podcastSpotifyUrl}
-                icone={<Podcast className="h-8 w-8 sm:h-10 sm:w-10" strokeWidth={1.75} />}
-                cor="#1a9e4b"
-                corHover="#157f3c"
-                rubrica={tr('Podcast no Spotify', 'Podcast en Spotify', 'Podcast on Spotify')}
-                titulo={tr('Ouça o nosso podcast', 'Escucha nuestro pódcast', 'Listen to our podcast')}
-                texto={tr(
-                  'Pregações e estudos para ouvir no caminho, em casa ou onde estiver. Siga para receber os novos episódios.',
-                  'Predicaciones y estudios para escuchar en el camino, en casa o donde estés. Síguelo para recibir los nuevos episodios.',
-                  'Sermons and studies to listen to on the go, at home or wherever you are. Follow to get new episodes.'
-                )}
-                acao={tr('Seguir podcast', 'Seguir pódcast', 'Follow podcast')}
-              />
-            )}
-          </div>
-        )}
-      </main>
-
-      <footer className="mt-16 sm:mt-24">
-        <div className="max-w-6xl mx-auto px-4 pb-10 sm:pb-14 text-center">
-          <Ornamento />
-          <p className="mt-4 font-fell text-[1.544rem]/[1.474] sm:text-[1.625rem]/[1.4] text-[#1e1208]">Soli Deo Gloria</p>
-          <p className="mt-2 italic text-[1.219rem]/[1.44] text-[#7a5c40] break-words">
-            OIKOS Hub
-            {igrejaSelecionada ? ` · ${igrejaSelecionada.nome}` : ''}
-          </p>
         </div>
-      </footer>
+      </main>
 
       {canticoAbertoRef && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#1e1208]/45 p-2 sm:p-4 backdrop-blur-sm">
@@ -2185,6 +2005,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-5 sm:px-8 sm:py-7">
+              <div className="boletim-folhas">
               {loadingCantico ? (
                 <p className="italic text-[#7a5c40]">{tr('Carregando letra...', 'Cargando letra...', 'Loading lyrics...')}</p>
               ) : !canticoAberto?.letra ? (
@@ -2208,6 +2029,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                   </div>
                 </div>
               )}
+              </div>
             </div>
           </div>
         </div>

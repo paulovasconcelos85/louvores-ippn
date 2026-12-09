@@ -4,6 +4,7 @@ import https from 'node:https';
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@/i18n/config';
 import { buscarDevocionalCadaDia, formatarConteudoCadaDia } from '@/lib/cada-dia';
+import { juntarSecoesRepetidas } from '@/lib/boletim-secoes';
 import { resolveLocalizedText } from '@/lib/church-i18n';
 import { normalizeIgreja } from '@/lib/church-utils';
 import { nomePublico, primeiroNome } from '@/lib/nome-publico';
@@ -1679,6 +1680,8 @@ export async function GET(request: NextRequest) {
         );
       }
     }
+
+    boletimSecoes = juntarSecoesRepetidas(boletimSecoes);
 
     etapa = 'sincronizar-liturgia';
     boletimSecoes = mergeLiturgiaSecao(boletimSecoes, liturgiaSecaoAtual);

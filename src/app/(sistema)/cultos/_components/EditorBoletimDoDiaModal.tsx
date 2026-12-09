@@ -6,10 +6,13 @@ import { useLocale } from '@/i18n/provider';
 import { porIdioma } from '@/i18n/por-idioma';
 import { compactLocalizedTextMap, createEmptyLocalizedTextMap, normalizeLocalizedTextMap, resolveLocalizedText, withPtFallback, type LocalizedTextMapForm } from '@/lib/church-i18n';
 import { getStoredChurchId } from '@/lib/church-utils';
+import { indiceSecaoExistente } from '@/lib/boletim-secoes';
+import { enviarImagem } from '@/lib/enviar-imagem';
+import { CampoImagem } from '@/components/CampoImagem';
 import type { BoletimSecaoRascunho, NoticiaMensal, Culto, LouvorItemRow } from '../_lib/tipos';
 import { formatCultoDateLabel, getMesAnoReferencia, getCultoBoletimReferencia, erroBoletimEstruturadoIndisponivel } from '../_lib/liturgia';
 import { getBoletimTipoConfig, updateLocalizedDraftValue, normalizarSecoesBoletim, buildBoletimSecoesFromFallbackRows } from '../_lib/boletim';
-import { carregarBoletimSecoesEstruturadasPorCulto, carregarUltimasSecoesBoletimPorTipo, sincronizarBoletimFallbackLegado, uploadImagemTema } from '../_lib/dados';
+import { carregarBoletimSecoesEstruturadasPorCulto, carregarUltimasSecoesBoletimPorTipo, sincronizarBoletimFallbackLegado } from '../_lib/dados';
 import { AutoResizeTextarea } from './AutoResizeTextarea';
 import { EscolherTipoSecaoModal } from './EscolherTipoSecaoModal';
 import { EditorSecaoBoletimModal } from './EditorSecaoBoletimModal';
@@ -37,8 +40,7 @@ export function EditorBoletimDoDiaModal({
     createEmptyLocalizedTextMap()
   );
   const [palavraPastoralAutor, setPalavraPastoralAutor] = useState('');
-  const [imagemUpload, setImagemUpload] = useState<File | null>(null);
-  const [imagemPreview, setImagemPreview] = useState<string | null>(null);
+  const [imagemTema, setImagemTema] = useState('');
   const [instagramUrl, setInstagramUrl] = useState('');
   const [importando, setImportando] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -156,8 +158,7 @@ export function EditorBoletimDoDiaModal({
     );
     setPalavraPastoralI18n(palavraPastoralAtualI18n);
     setPalavraPastoralAutor(referencia?.palavra_pastoral_autor || '');
-    setImagemPreview(referencia?.imagem_url || null);
-    setImagemUpload(null);
+    setImagemTema(referencia?.imagem_url || '');
     setInstagramUrl('');
     setSecoesReaproveitadasDe(null);
 
@@ -262,15 +263,6 @@ export function EditorBoletimDoDiaModal({
     ? 'flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-6 py-4'
     : 'sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-6 py-4';
 
-  const handleImagemChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImagemUpload(file);
-    const reader = new FileReader();
-    reader.onload = event => setImagemPreview(event.target?.result as string);
-    reader.readAsDataURL(file);
-  };
-
   const importarInstagram = async () => {
     if (!instagramUrl.trim()) return;
     setImportando(true);
@@ -285,10 +277,9 @@ export function EditorBoletimDoDiaModal({
       if (!response.ok) throw new Error();
       const blob = await response.blob();
       const file = new File([blob], `instagram-${postId}.jpg`, { type: 'image/jpeg' });
-      setImagemUpload(file);
-      const reader = new FileReader();
-      reader.onload = event => setImagemPreview(event.target?.result as string);
-      reader.readAsDataURL(file);
+      const igrejaId = getStoredChurchId();
+      if (!igrejaId) throw new Error('sem-igreja');
+      setImagemTema(await enviarImagem(file, igrejaId, 'boletim-imagens'));
       setInstagramUrl('');
       alert(tr('✅ Imagem importada!', '✅ ¡Imagen importada!', '✅ Image imported!'));
     } catch {
@@ -309,17 +300,6 @@ export function EditorBoletimDoDiaModal({
       const igrejaId = getStoredChurchId();
       if (!igrejaId) throw new Error(tr('Selecione uma igreja antes de salvar o boletim.', 'Selecciona una iglesia antes de guardar el boletín.', 'Select a church before saving the bulletin.'));
 
-      let imagemUrlFinal =
-        imagemPreview === null && !imagemUpload
-          ? null
-          : referencia?.imagem_url || null;
-
-      if (imagemUpload) {
-        imagemUrlFinal = await uploadImagemTema(imagemUpload, cultoIds[0]);
-      } else if (typeof imagemPreview === 'string' && !imagemPreview.startsWith('data:')) {
-        imagemUrlFinal = imagemPreview;
-      }
-
       const { error: syncBoletimError } = await supabase
         .from('Louvores IPPN')
         .update({
@@ -328,7 +308,7 @@ export function EditorBoletimDoDiaModal({
             updateLocalizedDraftValue(palavraPastoralI18n, locale, palavraPastoral)
           ),
           palavra_pastoral_autor: palavraPastoralAutor || null,
-          imagem_url: imagemUrlFinal,
+          imagem_url: imagemTema.trim() || null,
         })
         .in('"Culto nr."', cultoIds)
         .eq('igreja_id', igrejaId);
@@ -564,32 +544,15 @@ export function EditorBoletimDoDiaModal({
                     {importando ? 'Importando...' : tr('Importar imagem', 'Importar imagen', 'Import image')}
                   </button>
                 </div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImagemChange}
-                  className="mt-4 w-full cursor-pointer text-sm text-slate-500 file:mr-3 file:rounded-xl file:border-0 file:bg-slate-200 file:px-4 file:py-2.5 file:text-sm file:font-bold file:text-slate-700 hover:file:bg-slate-300"
-                />
               </div>
 
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-4">
-                <p className="text-xs font-black uppercase tracking-[0.22em] text-slate-400">{tr('Pré-visualização', 'Vista previa', 'Preview')}</p>
-                {imagemPreview ? (
-                  <div className="relative mt-4 group">
-                    <img src={imagemPreview} alt={tr('Preview', 'Vista previa', 'Preview')} className="h-72 w-full rounded-2xl object-cover" />
-                    <button
-                      onClick={() => { setImagemPreview(null); setImagemUpload(null); }}
-                      className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-red-500 text-white opacity-0 transition-opacity group-hover:opacity-100"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ) : (
-                  <div className="mt-4 flex h-72 items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white text-center text-sm leading-6 text-slate-400">
-                    {tr('Nenhuma imagem selecionada para este boletim.', 'No hay imagen seleccionada para este boletín.', 'No image selected for this bulletin.')}
-                  </div>
-                )}
-              </div>
+              <CampoImagem
+                bucket="boletim-imagens"
+                rotulo={tr('Imagem do tema (opcional)', 'Imagen del tema (opcional)', 'Theme image (optional)')}
+                valor={imagemTema}
+                textoAlternativo={tr('Imagem do tema', 'Imagen del tema', 'Theme image')}
+                onChange={setImagemTema}
+              />
             </div>
           </div>
 
@@ -859,7 +822,12 @@ export function EditorBoletimDoDiaModal({
         onFechar={() => setShowEscolherTipo(false)}
         onEscolher={(tipo) => {
           setShowEscolherTipo(false);
-          setTipoNovaSecao(tipo);
+          // Já existe um "Informativo" (por exemplo): abre o que está lá, para
+          // não publicar duas seções iguais.
+          const config = getBoletimTipoConfig(tipo);
+          const existente = indiceSecaoExistente(boletimSecoes, tipo, [config.titulo, ...Object.values(config.tituloI18n)]);
+          if (existente >= 0) setSecaoEditandoIndex(existente);
+          else setTipoNovaSecao(tipo);
         }}
       />
 

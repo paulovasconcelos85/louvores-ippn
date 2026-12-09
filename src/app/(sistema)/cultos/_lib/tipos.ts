@@ -106,6 +106,7 @@ export interface AgendaItemRascunho {
   hora: string;
   descricao: string;
   temHora: boolean;
+  imagem_url: string;
   conteudo_i18n: LocalizedTextMapForm;
 }
 

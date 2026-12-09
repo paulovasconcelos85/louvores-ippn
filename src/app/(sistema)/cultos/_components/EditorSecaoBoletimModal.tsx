@@ -54,6 +54,7 @@ export function EditorSecaoBoletimModal({
         return {
           ...parseAgendaConteudo(resolveLocalizedText(conteudoI18n, locale, item.conteudo)),
           id: item.id || createDraftId('agenda-item'),
+          imagem_url: item.imagem_url ?? '',
           conteudo_i18n: conteudoI18n,
         };
       });
@@ -108,6 +109,7 @@ export function EditorSecaoBoletimModal({
         conteudo: resolveLocalizedText(item.conteudo_i18n, locale, item.conteudo),
         conteudo_i18n: normalizeLocalizedTextMap(item.conteudo_i18n, item.conteudo),
         destaque: item.destaque,
+        imagem_url: item.imagem_url ?? null,
       })),
       createEmptyBoletimItem(),
     ]);
@@ -186,6 +188,7 @@ export function EditorSecaoBoletimModal({
                 conteudo: conteudoI18n.pt || conteudo,
                 conteudo_i18n: conteudoI18n,
                 destaque: false,
+                imagem_url: item.imagem_url.trim() || null,
               };
             })
         : isAvisos
@@ -226,6 +229,7 @@ export function EditorSecaoBoletimModal({
                 conteudo: conteudoI18n.pt || conteudo,
                 conteudo_i18n: conteudoI18n,
                 destaque: item.destaque,
+                imagem_url: item.imagem_url?.trim() || null,
               };
             }),
     };
@@ -353,6 +357,18 @@ export function EditorSecaoBoletimModal({
                       className="mt-3 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 outline-none transition-colors focus:border-emerald-400"
                     />
 
+                    <CampoImagem bucket="boletim-imagens"
+                      className="mt-3"
+                      rotulo={tr('Imagem do evento (opcional)', 'Imagen del evento (opcional)', 'Event image (optional)')}
+                      valor={item.imagem_url}
+                      textoAlternativo={item.descricao.trim() || tr('Pré-visualização do evento', 'Vista previa del evento', 'Event preview')}
+                      onChange={(url) =>
+                        setAgendaItens((atuais) =>
+                          atuais.map((entry) => (entry.id === item.id ? { ...entry, imagem_url: url } : entry))
+                        )
+                      }
+                    />
+
                     {(item.descricao.trim() || agendaItens.length > 1) ? (
                       <div className="mt-3 flex justify-end">
                         <button
@@ -416,10 +432,9 @@ export function EditorSecaoBoletimModal({
                       valor={item.imagem_url}
                       textoAlternativo={item.titulo.trim() || tr('Pré-visualização do aviso', 'Vista previa del aviso', 'Announcement preview')}
                       onChange={(url) => {
-                        const atualizados = avisoItens.map((entry, entryIndex) =>
-                          entryIndex === index ? { ...entry, imagem_url: url } : entry
+                        setAvisoItens((atuais) =>
+                          atuais.map((entry) => (entry.id === item.id ? { ...entry, imagem_url: url } : entry))
                         );
-                        setAvisoItens(garantirCampoAvisoExtra(atualizados));
                       }}
                     />
 
@@ -507,10 +522,9 @@ export function EditorSecaoBoletimModal({
                       valor={item.imagem_url}
                       textoAlternativo={item.titulo.trim() || tr('Pré-visualização do informativo', 'Vista previa del informativo', 'Newsletter item preview')}
                       onChange={(url) => {
-                        const atualizados = informativoItens.map((entry, entryIndex) =>
-                          entryIndex === index ? { ...entry, imagem_url: url } : entry
+                        setInformativoItens((atuais) =>
+                          atuais.map((entry) => (entry.id === item.id ? { ...entry, imagem_url: url } : entry))
                         );
-                        setInformativoItens(garantirCampoInformativoExtra(atualizados));
                       }}
                     />
 
@@ -589,6 +603,23 @@ export function EditorSecaoBoletimModal({
                       placeholder={tr('Digite aqui...', 'Escribe aquí...', 'Type here...')}
                       className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 outline-none transition-colors focus:border-emerald-400"
                     />
+
+                    <CampoImagem bucket="boletim-imagens"
+                      className="mt-3"
+                      rotulo={tr('Imagem (opcional)', 'Imagen (opcional)', 'Image (optional)')}
+                      valor={item.imagem_url ?? ''}
+                      textoAlternativo={tr('Pré-visualização da imagem', 'Vista previa de la imagen', 'Image preview')}
+                      onChange={(url) =>
+                        setItens((atuais) =>
+                          atuais.map((entry) => (entry.id === item.id ? { ...entry, imagem_url: url } : entry))
+                        )
+                      }
+                    />
+                    {item.imagem_url?.trim() && !item.conteudo.trim() ? (
+                      <p className="mt-2 text-xs font-semibold text-amber-700">
+                        {tr('Escreva um texto para a imagem ser publicada.', 'Escribe un texto para que se publique la imagen.', 'Add some text so the image is published.')}
+                      </p>
+                    ) : null}
 
                     {item.conteudo.trim() ? (
                       <label className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700">

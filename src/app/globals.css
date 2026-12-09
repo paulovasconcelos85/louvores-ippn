@@ -71,3 +71,55 @@ body,
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.07 0 0 0 0 0.03 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   background-attachment: fixed;
 }
+
+/* Boletim público: ajustes de leitura (src/hooks/usePreferenciasLeitura.ts). */
+.boletim-folhas {
+  zoom: var(--boletim-zoom, 1);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.boletim :focus-visible {
+  outline: 3px solid #8b2a1d;
+  outline-offset: 3px;
+}
+
+/* Trecho que o leitor em voz alta está lendo. */
+.boletim [data-lendo] {
+  background-color: #ffeeb0 !important;
+  box-shadow: 0 0 0 0.3em #ffeeb0;
+  border-radius: 2px;
+}
+
+.boletim[data-letra='simples'] .boletim-folhas * {
+  font-family: var(--font-leitura), Verdana, Arial, sans-serif !important;
+  font-style: normal !important;
+  letter-spacing: normal !important;
+}
+
+/* Capitular atrapalha quem tem dificuldade de leitura. */
+.boletim[data-letra='simples'] .boletim-folhas *::first-letter {
+  float: none;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.boletim[data-espaco='amplo'] .boletim-folhas :is(p, li, blockquote, summary, button, a) {
+  line-height: 1.95 !important;
+  letter-spacing: 0.03em !important;
+  word-spacing: 0.14em;
+}
+
+.boletim[data-contraste='alto'] {
+  background: #fff !important;
+}
+
+.boletim[data-contraste='alto'] .boletim-folhas * {
+  color: #000 !important;
+  border-color: #000 !important;
+}
+
+.boletim[data-contraste='alto'] .boletim-folhas :not([data-lendo], [data-lendo] *, img) {
+  background: #fff !important;
+}

@@ -119,6 +119,8 @@ interface TextoComPassagensProps {
   renderTexto?: (texto: string) => React.ReactNode;
   // Listas de referências ("Is 60.21; 61.3"): entende continuações sem o livro.
   continuacoes?: boolean;
+  // Vem antes do texto, na mesma linha (rótulo e pontilhado da liturgia).
+  prefixo?: React.ReactNode;
 }
 
 const textoSimples = (texto: string) => texto;
@@ -131,12 +133,13 @@ export default function TextoComPassagens({
   className,
   renderTexto = textoSimples,
   continuacoes = false,
+  prefixo,
 }: TextoComPassagensProps) {
   const referencias = useMemo(() => encontrarReferenciasBiblicas(texto, { continuacoes }), [texto, continuacoes]);
   const [abertas, setAbertas] = useState<Set<number>>(() => new Set());
 
   if (referencias.length === 0) {
-    return <p className={className}>{renderTexto(texto)}</p>;
+    return <p className={className}>{prefixo}{prefixo ? <span>{renderTexto(texto)}</span> : renderTexto(texto)}</p>;
   }
 
   const alternar = (indice: number) =>
@@ -184,7 +187,7 @@ export default function TextoComPassagens({
 
   return (
     <div>
-      <p className={className}>{partes}</p>
+      <p className={className}>{prefixo}{prefixo ? <span>{partes}</span> : partes}</p>
       {referencias.map((referencia, indice) =>
         abertas.has(indice) ? <PainelPassagem key={indice} referencia={referencia} locale={locale} /> : null
       )}
