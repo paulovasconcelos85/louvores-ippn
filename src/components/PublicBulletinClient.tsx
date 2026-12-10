@@ -1576,7 +1576,28 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   // Seções corridas em duas colunas, como num jornal: uma começa logo abaixo da
   // outra e quebra de coluna se preciso. Em tela estreita vira uma coluna só.
   const colunasPartes =
-    '[column-gap:4rem] [column-rule:1px_solid_rgb(30_18_8/0.15)] [columns:2_24rem] [&_:is(p,li,img,h4)]:break-inside-avoid [&_h4]:break-after-avoid lg:[&_img]:max-h-[24rem]';
+    'lg:[column-gap:4rem] lg:[column-rule:1px_solid_rgb(30_18_8/0.15)] lg:[columns:2_24rem] lg:[&_:is(p,li,img,h4)]:break-inside-avoid lg:[&_h4]:break-after-avoid lg:[&_img]:max-h-[24rem]';
+
+  // Notícias abrem e fecham: dentro das colunas, cada clique redistribuiria a
+  // folha inteira e deixaria vãos. Ficam embaixo, na largura da página.
+  const secoesVidaColunas = secoesVida.filter((secao) => !isNoticiasMesSection(secao));
+  const secoesVidaNoticias = secoesVida.filter(isNoticiasMesSection);
+
+  const renderSecaoVida = (secao: BoletimSecao) => (
+    <div key={secao.id} className="mb-12 min-w-0 last:mb-0">
+      <div className="break-inside-avoid break-after-avoid">
+        {renderTituloParte(getTituloSecao(secao))}
+        <Ornamento pequeno className="mb-3 mt-1" />
+      </div>
+      <div className="divide-y divide-dotted divide-[#1e1208]/25">
+        {secao.itens.map((item) => (
+          <div key={item.id} className="py-4 first:pt-1">
+            {renderItemComImagem(secao, item)}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 
   const renderCompartilharPastoral = (secao: BoletimSecao) => {
     const texto = secao.itens.map((item) => item.conteudo.trim()).filter(Boolean).join('\n\n');
@@ -1784,26 +1805,14 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                   <Cantoneiras />
                   <div className={paginaBase}>
                     {renderTituloPagina(tr('Vida da igreja', 'Vida de la iglesia', 'Church life'))}
-                    <div className={colunasPartes}>
-                      {secoesVida.map((secao) => (
-                        <div key={secao.id} className="mb-12 min-w-0 last:mb-0">
-                          <div className="break-inside-avoid break-after-avoid">
-                            {renderTituloParte(getTituloSecao(secao))}
-                            <Ornamento pequeno className="mb-3 mt-1" />
-                          </div>
-                          <div className="divide-y divide-dotted divide-[#1e1208]/25">
-                            {secao.itens.map((item) => (
-                              <div
-                                key={item.id}
-                                className="py-4 first:pt-1"
-                              >
-                                {renderItemComImagem(secao, item)}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    {secoesVidaColunas.length > 0 ? (
+                      <div className={colunasPartes}>{secoesVidaColunas.map(renderSecaoVida)}</div>
+                    ) : null}
+                    {secoesVidaNoticias.length > 0 ? (
+                      <div className={`mx-auto w-full max-w-3xl ${secoesVidaColunas.length > 0 ? 'mt-12' : ''}`}>
+                        {secoesVidaNoticias.map(renderSecaoVida)}
+                      </div>
+                    ) : null}
                     <Folio numero={numeroPagina('vida')} />
                   </div>
                 </section>
