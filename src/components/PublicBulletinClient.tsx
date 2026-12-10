@@ -35,6 +35,7 @@ import { resolveLocalizedText } from '@/lib/church-i18n';
 import type { IgrejaSelecionavel } from '@/lib/church-utils';
 import { formatIgrejaLocalizacao } from '@/lib/church-utils';
 import TextoComPassagens from '@/components/TextoComPassagens';
+import { encontrarReferenciasBiblicas } from '@/lib/biblia-referencias';
 import { formatarTextoParaWhatsApp } from '@/lib/formatacao-whatsapp';
 import VersiculoDoDia from '@/components/VersiculoDoDia';
 import ConfissaoDoDia from '@/components/ConfissaoDoDia';
@@ -1153,9 +1154,12 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
         : tone === 'muted'
           ? 'text-[#7a5c40]'
           : 'text-[#2a1a0e]';
+    // Anotação interna: letra miúda e linhas juntas, para não competir com a liturgia.
+    const discreto = tone === 'muted';
+    const tamanhoTexto = discreto ? 'text-[16px] leading-snug' : 'text-[22px] leading-[1.75] sm:text-[23px]';
 
     return (
-      <div className="space-y-2">
+      <div className={discreto ? 'space-y-0.5' : 'space-y-2'}>
         {linhas.map((linha, index) => {
           const valor = linha.trim();
 
@@ -1176,7 +1180,9 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                     rotulo: cantico.rotulo,
                   })
                 }
-                className="inline-flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-full bg-[#365c4d]/[0.07] px-4 py-1 text-left text-[21px] sm:text-[22px] text-[#365c4d] transition-colors hover:bg-[#365c4d]/[0.13]"
+                className={`inline-flex max-w-full flex-wrap items-baseline gap-x-2 gap-y-1 rounded-full bg-[#365c4d]/[0.07] text-left text-[#365c4d] transition-colors hover:bg-[#365c4d]/[0.13] ${
+                  discreto ? 'px-3 py-0.5 text-[16px]' : 'px-4 py-1 text-[21px] sm:text-[22px]'
+                }`}
               >
                 <span className="font-fell">{cantico.rotulo}:</span>
                 <span className="italic underline decoration-[#365c4d]/40 underline-offset-2 break-words">{cantico.nome}</span>
@@ -1188,7 +1194,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
 
           const itemLista = extrairTextoMarcadorLista(valor);
           if (itemLista) {
-            const itemClassName = `${textoClassName} flex items-start gap-2.5 text-[22px] leading-[1.75] sm:text-[23px] break-words`;
+            const itemClassName = `${textoClassName} flex items-start gap-2.5 ${tamanhoTexto} break-words`;
 
             // Com passagens o painel do texto bíblico é um <div>: o item vira <div>.
             if (comPassagens) {
@@ -1210,7 +1216,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
             );
           }
 
-          const paragrafoClassName = `${textoClassName} text-[22px] whitespace-pre-line leading-[1.75] sm:text-[23px] break-words`;
+          const paragrafoClassName = `${textoClassName} ${tamanhoTexto} whitespace-pre-line break-words`;
 
           if (comPassagens) {
             return (
@@ -1685,22 +1691,27 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                                 const internos = grupo.internos.filter(Boolean);
 
                                 return (
-                                  <div key={grupo.id} className={linhas.length > 0 ? 'pb-4 pt-2' : 'py-0.5'}>
-                                    {linhas.length > 0 ? (
+                                  <div key={grupo.id} className={linhas.length > 0 ? 'pb-4 pt-2' : 'py-2'}>
+                                    {/* Todo item da liturgia é título, mesmo sem texto público abaixo.
+                                        Só o que cita passagem bíblica usa outro elemento, por abrir o texto embaixo. */}
+                                    {encontrarReferenciasBiblicas(grupo.titulo).length === 0 ? (
                                       <h3 className="mb-1 flex items-baseline gap-2 font-fell text-[22px] leading-snug text-[#8b2a1d]">
                                         <span aria-hidden="true">¶</span>
                                         <span className="min-w-0 break-words">{grupo.titulo}</span>
                                       </h3>
                                     ) : (
-                                      <div className="text-[22px] leading-snug text-[#1e1208]">
-                                        <TextoComPassagens texto={grupo.titulo} locale={locale} className="py-1.5" />
-                                      </div>
+                                      <TextoComPassagens
+                                        texto={grupo.titulo}
+                                        locale={locale}
+                                        className="mb-1 flex items-baseline gap-2 font-fell text-[22px] leading-snug text-[#8b2a1d] [&>span:last-child]:min-w-0 [&>span:last-child]:break-words"
+                                        prefixo={<span aria-hidden="true">¶</span>}
+                                      />
                                     )}
 
                                     {linhas.map((linha, indice) => renderLinhaLiturgia(linha, `${grupo.id}-${indice}`))}
 
                                     {user && (internos.length > 0 || grupo.horario) ? (
-                                      <div data-nao-ler className="mt-2 border-l-2 border-[#1e1208]/20 bg-[#1e1208]/[0.03] px-4 py-2 text-[19px] text-[#5a4030]">
+                                      <div data-nao-ler className="mt-1 border-l border-[#1e1208]/20 py-0.5 pl-3 text-[14px] leading-snug text-[#7a5c40]">
                                         <p className="italic">
                                           {tr('Interno, só para quem entrou no sistema', 'Interno, solo para quien inició sesión', 'Internal, signed-in users only')}
                                           {grupo.horario ? ` · ${grupo.horario}` : ''}
