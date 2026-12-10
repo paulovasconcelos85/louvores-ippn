@@ -30,3 +30,29 @@ export function formatarTextoParaWhatsApp(texto: string): string {
     .map((linha) => (linha.trim() ? formatarLinhaParaWhatsApp(linha) : linha))
     .join('\n');
 }
+
+// Marcação do boletim para a do WhatsApp: **negrito** vira *negrito*, *itálico*
+// vira _itálico_ e __sublinhado__, que não existe lá, fica sem marca.
+function converterMarcacaoInline(linha: string): string {
+  return linha.replace(
+    /\*\*(.+?)\*\*|__(.+?)__|\*(.+?)\*/g,
+    (_, negrito?: string, sublinhado?: string, italico?: string) =>
+      negrito ? `*${negrito}*` : sublinhado ?? `_${italico}_`
+  );
+}
+
+// Palavra pastoral: títulos (#) viram negrito e referências bíblicas, itálico;
+// a citação (>) já tem a mesma sintaxe no WhatsApp.
+export function formatarPastoralParaWhatsApp(texto: string): string {
+  return texto
+    .split('\n')
+    .map((linha) => {
+      const titulo = linha.trim().match(/^#{1,3}\s+(.+)$/);
+      if (titulo) return `*${titulo[1].replace(/\*\*|__/g, '').trim()}*`;
+
+      const convertida = converterMarcacaoInline(linha);
+      // Linha que já tem itálico: outro por dentro quebraria a marcação.
+      return convertida.includes('_') ? convertida : italicizarReferenciasBiblicas(convertida);
+    })
+    .join('\n');
+}

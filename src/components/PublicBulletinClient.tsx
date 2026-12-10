@@ -36,7 +36,7 @@ import type { IgrejaSelecionavel } from '@/lib/church-utils';
 import { formatIgrejaLocalizacao } from '@/lib/church-utils';
 import TextoComPassagens from '@/components/TextoComPassagens';
 import { encontrarReferenciasBiblicas } from '@/lib/biblia-referencias';
-import { formatarTextoParaWhatsApp } from '@/lib/formatacao-whatsapp';
+import { formatarPastoralParaWhatsApp, formatarTextoParaWhatsApp } from '@/lib/formatacao-whatsapp';
 import VersiculoDoDia from '@/components/VersiculoDoDia';
 import ConfissaoDoDia from '@/components/ConfissaoDoDia';
 import { lembrarBoletim } from '@/components/VoltarBoletim';
@@ -1589,13 +1589,41 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
     );
   };
 
-  // Muitos pedidos de oração: ocupam a largura toda, em colunas.
-  const ehListaLonga = (secao: BoletimSecao) =>
-    isPedidosOracaoSection(secao) && secao.itens.some((item) => item.conteudo.split('\n').length > 6);
-
   const paginaBase = 'flex min-w-0 flex-col bg-[#fffcf4] px-[calc(1.35rem/var(--boletim-zoom,1))] pb-7 pt-12 sm:px-[calc(3rem/var(--boletim-zoom,1))] sm:pt-14';
-  const gradePartes =
-    'grid items-start gap-x-16 gap-y-12 [grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr))]';
+  // Seções corridas em duas colunas, como num jornal: uma começa logo abaixo da
+  // outra e quebra de coluna se preciso. Em tela estreita vira uma coluna só.
+  const colunasPartes =
+    '[column-gap:4rem] [column-rule:1px_solid_rgb(30_18_8/0.15)] [columns:2_24rem] [&_:is(p,li,img,h4)]:break-inside-avoid [&_h4]:break-after-avoid lg:[&_img]:max-h-[24rem]';
+
+  const renderCompartilharPastoral = (secao: BoletimSecao) => {
+    const texto = secao.itens.map((item) => item.conteudo.trim()).filter(Boolean).join('\n\n');
+    if (!texto) return null;
+
+    const textoCompartilhamento = `*${getTituloSecao(secao)}*\n\n${formatarPastoralParaWhatsApp(texto)}`;
+    const chaveCopia = `pastoral-${secao.id}`;
+    const copiado = itemCopiadoId === chaveCopia;
+
+    return (
+      <div data-nao-ler className="mt-3 flex flex-wrap justify-center gap-2 print:hidden">
+        <button
+          type="button"
+          onClick={() => copiarItemCompartilhamento(chaveCopia, textoCompartilhamento)}
+          className={botaoDiscreto}
+        >
+          {copiado ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+          {copiado ? tr('Copiado', 'Copiado', 'Copied') : tr('Copiar', 'Copiar', 'Copy')}
+        </button>
+        <button
+          type="button"
+          onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(textoCompartilhamento)}`, '_blank')}
+          className={botaoDiscreto}
+        >
+          <MessageCircle className="h-4 w-4" aria-hidden />
+          {tr('Enviar no WhatsApp', 'Enviar por WhatsApp', 'Share on WhatsApp')}
+        </button>
+      </div>
+    );
+  };
 
   return (
     <div
@@ -1676,6 +1704,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                         <div key={item.id}>{renderItemComImagem(secaoPastoral, item)}</div>
                       ))}
                     </div>
+                    {renderCompartilharPastoral(secaoPastoral)}
                     <Folio numero={numeroPagina('pastoral')} />
                   </div>
                 </section>
@@ -1693,6 +1722,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                         {secaoPastoral.itens.map((item) => (
                           <div key={item.id}>{renderItemComImagem(secaoPastoral, item)}</div>
                         ))}
+                        {renderCompartilharPastoral(secaoPastoral)}
                         <Folio numero={numeroPagina('pastoral')} />
                       </section>
                     ) : null}
@@ -1771,18 +1801,18 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                   <Cantoneiras />
                   <div className={paginaBase}>
                     {renderTituloPagina(tr('Vida da igreja', 'Vida de la iglesia', 'Church life'))}
-                    <div className={gradePartes}>
+                    <div className={colunasPartes}>
                       {secoesVida.map((secao) => (
-                        <div key={secao.id} className={`min-w-0 ${ehListaLonga(secao) ? 'col-span-full' : ''}`}>
-                          {renderTituloParte(getTituloSecao(secao))}
-                          <Ornamento pequeno className="mb-3 mt-1" />
+                        <div key={secao.id} className="mb-12 min-w-0 last:mb-0">
+                          <div className="break-inside-avoid break-after-avoid">
+                            {renderTituloParte(getTituloSecao(secao))}
+                            <Ornamento pequeno className="mb-3 mt-1" />
+                          </div>
                           <div className="divide-y divide-dotted divide-[#1e1208]/25">
                             {secao.itens.map((item) => (
                               <div
                                 key={item.id}
-                                className={`py-4 first:pt-1 ${
-                                  ehListaLonga(secao) && item.conteudo.split('\n').length > 6 ? '[column-gap:4rem] [columns:3_17rem]' : ''
-                                }`}
+                                className="py-4 first:pt-1"
                               >
                                 {renderItemComImagem(secao, item)}
                               </div>
