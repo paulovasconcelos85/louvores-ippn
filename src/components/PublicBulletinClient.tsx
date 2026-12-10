@@ -1506,8 +1506,8 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
 
   // Numeração das páginas: a capa é a primeira e não leva número.
   const paginas = [
-    secaoLiturgia ? 'liturgia' : null,
     secaoPastoral ? 'pastoral' : null,
+    secaoLiturgia ? 'liturgia' : null,
     secoesVida.length > 0 ? 'vida' : null,
     secaoMeditacao ? 'meditacao' : null,
     'contracapa',
@@ -1666,12 +1666,36 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                 </div>
               ) : null}
 
-              {/* Miolo: liturgia e palavra pastoral, lado a lado com a dobra no meio.
+              {secaoPastoral && pastoralLonga ? (
+                <section data-pagina className={`fade-up overflow-hidden ${folha}`}>
+                  <Cantoneiras />
+                  <div className={paginaBase}>
+                    {renderTituloPagina(getTituloSecao(secaoPastoral))}
+                    <div className="[column-gap:5rem] [column-rule:1px_solid_rgb(30_18_8/0.15)] [columns:2_24rem] [&_:is(h2,h3,h4)]:break-after-avoid">
+                      {secaoPastoral.itens.map((item) => (
+                        <div key={item.id}>{renderItemComImagem(secaoPastoral, item)}</div>
+                      ))}
+                    </div>
+                    <Folio numero={numeroPagina('pastoral')} />
+                  </div>
+                </section>
+              ) : null}
+
+              {/* Miolo: palavra pastoral e liturgia, lado a lado com a dobra no meio.
                   A largura mínima em rem faz as páginas empilharem quando a letra aumenta. */}
               {secaoLiturgia || (secaoPastoral && !pastoralLonga) ? (
                 <div className={`fade-up overflow-hidden ${folha}`}>
                   <Cantoneiras />
                   <div className="grid gap-px bg-[#1e1208]/15 [grid-template-columns:repeat(auto-fit,minmax(min(100%,27rem),1fr))]">
+                    {secaoPastoral && !pastoralLonga ? (
+                      <section data-pagina className={paginaBase}>
+                        {renderTituloPagina(getTituloSecao(secaoPastoral))}
+                        {secaoPastoral.itens.map((item) => (
+                          <div key={item.id}>{renderItemComImagem(secaoPastoral, item)}</div>
+                        ))}
+                        <Folio numero={numeroPagina('pastoral')} />
+                      </section>
+                    ) : null}
                     {secaoLiturgia ? (
                       <section data-pagina className={paginaBase}>
                         {renderTituloPagina(tr('Ordem do culto', 'Orden del culto', 'Order of service'))}
@@ -1738,32 +1762,8 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                       </section>
                     ) : null}
 
-                    {secaoPastoral && !pastoralLonga ? (
-                      <section data-pagina className={paginaBase}>
-                        {renderTituloPagina(getTituloSecao(secaoPastoral))}
-                        {secaoPastoral.itens.map((item) => (
-                          <div key={item.id}>{renderItemComImagem(secaoPastoral, item)}</div>
-                        ))}
-                        <Folio numero={numeroPagina('pastoral')} />
-                      </section>
-                    ) : null}
                   </div>
                 </div>
-              ) : null}
-
-              {secaoPastoral && pastoralLonga ? (
-                <section data-pagina className={`fade-up overflow-hidden ${folha}`}>
-                  <Cantoneiras />
-                  <div className={paginaBase}>
-                    {renderTituloPagina(getTituloSecao(secaoPastoral))}
-                    <div className="[column-gap:5rem] [column-rule:1px_solid_rgb(30_18_8/0.15)] [columns:2_24rem] [&_:is(h2,h3,h4)]:break-after-avoid">
-                      {secaoPastoral.itens.map((item) => (
-                        <div key={item.id}>{renderItemComImagem(secaoPastoral, item)}</div>
-                      ))}
-                    </div>
-                    <Folio numero={numeroPagina('pastoral')} />
-                  </div>
-                </section>
               ) : null}
 
               {secoesVida.length > 0 ? (
