@@ -223,11 +223,6 @@ function quandoDoCulto(culto: AgendaCulto, as: string) {
   return { quando: `${formatarDiaSemana(culto.dia_semana)}, ${hora}`, observacao: descricao || null };
 }
 
-// Pontilhado entre o rótulo e o valor, como nos programas impressos.
-function Pontilhado() {
-  return <span aria-hidden="true" className="mb-[0.28em] min-w-[1.25rem] flex-1 self-end border-b-2 border-dotted border-[#1e1208]/25" />;
-}
-
 // Número da página, no pé de cada uma.
 function Folio({ numero }: { numero: number }) {
   return (
@@ -1540,51 +1535,39 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
     <h3 className="text-center font-fell text-[1.75rem] leading-tight text-[#8b2a1d] break-words">{titulo}</h3>
   );
 
-  const linhaPontilhada = 'flex flex-wrap items-baseline gap-x-2 py-1.5 text-[22px] leading-snug text-[#2a1a0e]';
-  const valorLinha = 'ml-auto max-w-full text-right italic break-words';
-
+  // Linha dentro de um item da liturgia: marcador na margem e o texto corrido.
   const renderLinhaLiturgia = (linha: string, chave: string) => {
     const cantico = extrairCanticoLinha(linha);
-    if (cantico) {
-      return (
-        <div key={chave} data-ler className={linhaPontilhada}>
-          <span>{cantico.rotulo}</span>
-          <Pontilhado />
-          <button
-            type="button"
-            onClick={() => setCanticoAbertoRef({ nome: cantico.nome, numero: cantico.numero, rotulo: cantico.rotulo })}
-            className={`${valorLinha} text-[#8b2a1d] underline decoration-[#8b2a1d]/40 underline-offset-4 hover:decoration-[#8b2a1d]`}
-          >
-            {cantico.nome}
-            {cantico.numero ? ` (${cantico.numero})` : ''}
-            {cantico.tom ? ` (${cantico.tom})` : ''}
-          </button>
-        </div>
-      );
-    }
-
-    const partes = extrairTextoMarcadorLista(linha) ? null : separarRotuloValor(linha);
-    if (partes) {
-      return (
-        <TextoComPassagens
-          key={chave}
-          texto={partes.valor}
-          locale={locale}
-          className={`${linhaPontilhada} [&>span:last-child]:ml-auto [&>span:last-child]:max-w-full [&>span:last-child]:text-right [&>span:last-child]:italic`}
-          renderTexto={parseInlinePastoral}
-          prefixo={
-            <>
-              <span>{parseInlinePastoral(partes.rotulo)}</span>
-              <Pontilhado />
-            </>
-          }
-        />
-      );
-    }
+    const texto = extrairTextoMarcadorLista(linha) ?? linha;
+    const partes = cantico || texto !== linha ? null : separarRotuloValor(linha);
 
     return (
-      <div key={chave} className="py-1">
-        {renderBlocoTexto(linha, 'default', true)}
+      <div key={chave} className="flex items-baseline gap-2.5 py-1 pl-1 text-[22px] leading-snug text-[#2a1a0e] sm:pl-2">
+        <span aria-hidden="true" className="text-[#8b2a1d]">•</span>
+        <div className="min-w-0 flex-1 break-words">
+          {cantico ? (
+            <div data-ler>
+              {cantico.rotulo}:{' '}
+              <button
+                type="button"
+                onClick={() => setCanticoAbertoRef({ nome: cantico.nome, numero: cantico.numero, rotulo: cantico.rotulo })}
+                className="inline text-left italic text-[#8b2a1d] underline decoration-[#8b2a1d]/40 underline-offset-4 hover:decoration-[#8b2a1d]"
+              >
+                {cantico.nome}
+                {cantico.numero ? ` (${cantico.numero})` : ''}
+                {cantico.tom ? ` (${cantico.tom})` : ''}
+              </button>
+            </div>
+          ) : (
+            <TextoComPassagens
+              texto={partes ? partes.valor : texto}
+              locale={locale}
+              className={partes ? '[&>span:last-child]:italic' : undefined}
+              renderTexto={parseInlinePastoral}
+              prefixo={partes ? <span>{parseInlinePastoral(partes.rotulo)}: </span> : undefined}
+            />
+          )}
+        </div>
       </div>
     );
   };
