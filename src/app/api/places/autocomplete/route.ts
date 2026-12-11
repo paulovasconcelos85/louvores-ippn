@@ -12,7 +12,9 @@ export async function GET(request: NextRequest) {
   url.searchParams.set('input', input);
   url.searchParams.set('key', process.env.GOOGLE_MAPS_API_KEY!);
   url.searchParams.set('language', getGoogleMapsLanguage(getLocaleFromNextRequest(request)));
-  url.searchParams.set('components', 'country:br');
+  if (request.nextUrl.searchParams.get('paises') !== 'todos') {
+    url.searchParams.set('components', 'country:br');
+  }
   url.searchParams.set('types', 'address');
   if (sessiontoken) url.searchParams.set('sessiontoken', sessiontoken);
 

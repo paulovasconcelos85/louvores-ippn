@@ -14,6 +14,8 @@ export interface EnderecoGoogle {
   longitude: number | null;
   google_place_id: string | null;
   endereco_completo: string;
+  /** ISO 3166-1 alfa-2 (BR, PT, US...). */
+  pais?: string;
 }
 
 const inputCls =
@@ -22,9 +24,12 @@ const inputCls =
 export default function EnderecoAutocomplete({
   onSelect,
   initialValue = '',
+  todosPaises = false,
 }: {
   onSelect: (e: EnderecoGoogle) => void;
   initialValue?: string;
+  /** Busca no mundo todo, e não só no Brasil. */
+  todosPaises?: boolean;
 }) {
   const t = useTranslations();
   const [query, setQuery] = useState(initialValue);
@@ -54,7 +59,7 @@ export default function EnderecoAutocomplete({
     setErro(null);
     try {
       const res = await fetch(
-        `/api/places/autocomplete?input=${encodeURIComponent(texto)}&sessiontoken=${sessionToken.current}`
+        `/api/places/autocomplete?input=${encodeURIComponent(texto)}&sessiontoken=${sessionToken.current}${todosPaises ? '&paises=todos' : ''}`
       );
       if (!res.ok) throw new Error('API indisponível');
       const data = await res.json();
@@ -74,7 +79,7 @@ export default function EnderecoAutocomplete({
     } finally {
       setCarregando(false);
     }
-  }, []);
+  }, [todosPaises]);
 
   const handleChange = (v: string) => {
     setQuery(v);
@@ -104,19 +109,25 @@ export default function EnderecoAutocomplete({
           comps.find((c: any) => c.types.includes(t))?.short_name || '';
         const num = get('street_number');
         const rua = get('route');
+        const pais = getS('country');
+        const ehBrasil = !pais || pais === 'BR';
         onSelect({
           logradouro: num ? `${rua}, ${num}` : rua,
           bairro:
             get('sublocality_level_1') ||
             get('sublocality') ||
             get('neighborhood'),
-          cep: get('postal_code').replace('-', ''),
-          cidade: get('administrative_area_level_2'),
+          cep: ehBrasil ? get('postal_code').replace('-', '') : get('postal_code'),
+          // Fora do Brasil, o nível 2 é condado/distrito; a cidade é a localidade.
+          cidade: ehBrasil
+            ? get('administrative_area_level_2')
+            : get('locality') || get('postal_town') || get('administrative_area_level_2'),
           uf: getS('administrative_area_level_1'),
           latitude: data.result.geometry?.location?.lat || null,
           longitude: data.result.geometry?.location?.lng || null,
           google_place_id: place.place_id,
           endereco_completo: place.description,
+          pais,
         });
       } else {
         setErro('Não foi possível obter os detalhes do endereço selecionado.');

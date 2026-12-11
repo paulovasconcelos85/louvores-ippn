@@ -68,6 +68,8 @@ interface Props {
   autorId: string | undefined;
   podeEditar: boolean;
   onNavegar: (id: string) => void;
+  /** Pessoas da igreja que a tela já tem; sem elas, o quadro busca a lista. */
+  pessoasConhecidas?: Array<Relacionamento['pessoa_relacionada'] & { ativo: boolean }>;
 }
 
 const INVERSO_NEUTRO: Record<TipoRelacionamento, TipoRelacionamento> = {
@@ -119,6 +121,7 @@ export default function RelacionamentosCard({
   autorId,
   podeEditar,
   onNavegar,
+  pessoasConhecidas,
 }: Props) {
   const locale = useLocale();
   const tr = useCallback(
@@ -169,30 +172,36 @@ export default function RelacionamentosCard({
   const carregarRelacionamentos = useCallback(async () => {
     try {
       setLoading(true);
-      const params = new URLSearchParams();
-      const igrejaId = getStoredChurchId();
-      if (igrejaId) params.set('igreja_id', igrejaId);
-      params.set('ativo', 'true');
 
-      const pessoasResponse = await fetch(`/api/pessoas?${params.toString()}`, {
-        headers: await buildAuthenticatedHeaders(),
-      });
-      const pessoasPayload = await pessoasResponse.json();
+      let pessoas: Array<Relacionamento['pessoa_relacionada']>;
+      if (pessoasConhecidas) {
+        pessoas = pessoasConhecidas.filter((pessoa) => pessoa.ativo);
+      } else {
+        const params = new URLSearchParams();
+        const igrejaId = getStoredChurchId();
+        if (igrejaId) params.set('igreja_id', igrejaId);
+        params.set('ativo', 'true');
 
-      if (!pessoasResponse.ok) {
-        throw new Error(
-          pessoasPayload.error ||
-            tr(
-              'Erro ao carregar pessoas',
-              'Error al cargar personas',
-              'Error loading people'
-            )
-        );
+        const pessoasResponse = await fetch(`/api/pessoas?${params.toString()}`, {
+          headers: await buildAuthenticatedHeaders(),
+        });
+        const pessoasPayload = await pessoasResponse.json();
+
+        if (!pessoasResponse.ok) {
+          throw new Error(
+            pessoasPayload.error ||
+              tr(
+                'Erro ao carregar pessoas',
+                'Error al cargar personas',
+                'Error loading people'
+              )
+          );
+        }
+
+        pessoas = pessoasPayload.data || [];
       }
 
-      const pessoasMap = new Map(
-        ((pessoasPayload.data || []) as Array<Relacionamento['pessoa_relacionada'] & { sexo?: string | null }>).map((pessoa) => [pessoa.id, pessoa])
-      );
+      const pessoasMap = new Map(pessoas.map((pessoa) => [pessoa.id, pessoa]));
 
       const { data, error } = await supabase
         .from('relacionamentos')
@@ -225,7 +234,7 @@ export default function RelacionamentosCard({
     } finally {
       setLoading(false);
     }
-  }, [membroId, tr]);
+  }, [membroId, tr, pessoasConhecidas]);
 
   useEffect(() => {
     void carregarRelacionamentos();

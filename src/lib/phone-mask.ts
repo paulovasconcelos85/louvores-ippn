@@ -3,9 +3,11 @@
 /**
  * Formata número de telefone brasileiro
  * Aceita formatos: (XX) XXXX-XXXX ou (XX) 9XXXX-XXXX
+ * Número que começa com + é de outro país: fica no padrão E.164, sem máscara.
  */
 export function formatPhoneNumber(value: string): string {
   if (!value) return '';
+  if (value.trim().startsWith('+')) return `+${value.replace(/\D/g, '').slice(0, 15)}`;
   
   // Remove tudo que não é número
   const numbers = value.replace(/\D/g, '');
@@ -31,10 +33,12 @@ export function formatPhoneNumber(value: string): string {
 
 /**
  * Remove a formatação do telefone, retornando apenas números
+ * (e o + inicial dos números de outro país)
  */
 export function unformatPhoneNumber(value: string): string {
   if (!value) return '';
-  return value.replace(/\D/g, '');
+  const numbers = value.replace(/\D/g, '');
+  return numbers && value.trim().startsWith('+') ? `+${numbers}` : numbers;
 }
 
 /**

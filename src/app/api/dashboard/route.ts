@@ -64,7 +64,7 @@ type PessoaNormalizada = {
   active: boolean;
 };
 
-const STATUS_ORDER = ['ativo', 'congregado', 'visitante', 'afastado', 'falecido'];
+const STATUS_ORDER = ['ativo', 'congregado', 'visitante', 'afastado', 'mudou_se', 'falecido'];
 const AGE_BUCKETS = [
   { key: '0-12', min: 0, max: 12 },
   { key: '13-17', min: 13, max: 17 },

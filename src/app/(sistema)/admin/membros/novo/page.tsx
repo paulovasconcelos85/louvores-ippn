@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 
 type CargoTipo = 'membro' | 'presbitero' | 'diacono' | 'pastor' | 'seminarista' | 'admin';
-type StatusMembro = 'ativo' | 'afastado' | 'falecido' | 'visitante' | 'congregado';
+type StatusMembro = 'ativo' | 'afastado' | 'mudou_se' | 'falecido' | 'visitante' | 'congregado';
 
 interface Secao {
   id: string;
@@ -506,6 +506,7 @@ export default function NovoMembroPage() {
                     { value: 'visitante', label: `🔵 ${tr('Visitante', 'Visitante', 'Visitor')}` },
                     { value: 'congregado', label: `🟣 ${tr('Congregado', 'Congregante', 'Congregant')}` },
                     { value: 'afastado', label: `🟡 ${tr('Afastado', 'Alejado', 'Away')}` },
+                    { value: 'mudou_se', label: `🟠 ${tr('Mudou-se', 'Se mudó', 'Moved away')}` },
                     { value: 'falecido', label: `⚫ ${tr('Falecido', 'Fallecido', 'Deceased')}` },
                   ] as { value: StatusMembro; label: string }[]).map(op => (
                     <button key={op.value} type="button" onClick={() => setStatusMembro(op.value)}

@@ -265,6 +265,7 @@ export default function FamiliaView({ podeEditar = false }: FamiliaViewProps) {
     const cores: Record<string, string> = {
       ativo: 'bg-green-100 text-green-800',
       afastado: 'bg-yellow-100 text-yellow-800',
+      mudou_se: 'bg-orange-100 text-orange-800',
       falecido: 'bg-gray-100 text-gray-600',
       visitante: 'bg-blue-100 text-blue-800',
       congregado: 'bg-purple-100 text-purple-800',
@@ -344,6 +345,7 @@ export default function FamiliaView({ podeEditar = false }: FamiliaViewProps) {
               {{
                 ativo: tr('Ativo', 'Activo', 'Active'),
                 afastado: tr('Afastado', 'Alejado', 'Away'),
+                mudou_se: tr('Mudou-se', 'Se mudó', 'Moved away'),
                 falecido: tr('Falecido', 'Fallecido', 'Deceased'),
                 visitante: tr('Visitante', 'Visitante', 'Visitor'),
                 congregado: tr('Congregado', 'Congregante', 'Congregant'),

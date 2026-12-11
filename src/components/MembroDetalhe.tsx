@@ -13,6 +13,10 @@ import { buildAuthenticatedHeaders } from '@/lib/auth-headers';
 import { resolveApiErrorMessage, resolveApiSuccessMessage } from '@/lib/api-feedback';
 import RelacionamentosCard from '@/components/RelacionamentosCard';
 import EnderecoAutocomplete, { EnderecoGoogle } from '@/components/EnderecoAutocomplete';
+import {
+  ContatosAdicionais, EditorContatos, EditorEnderecos, contatosDaApi, enderecosDaApi, novoContato, novoEndereco,
+  type ContatoForm, type EnderecoForm,
+} from '@/components/ContatosMembro';
 import AssinaturaCanvas, { AssinaturaCanvasHandle } from '@/components/AssinaturaCanvas';
 import { gerarFichaCandidatoPdf } from '@/lib/ficha-candidato-pdf';
 import { NOME_PASTOR_PADRAO, CONGREGACAO_MANAUS_PADRAO, podeUsarFichaCandidato } from '@/lib/ficha-defaults';
@@ -40,7 +44,7 @@ interface Membro {
   data_batismo: string | null;
   situacao_saude: string | null;
   endereco_completo: string | null;
-  status_membro: 'ativo' | 'afastado' | 'falecido' | 'visitante' | 'congregado';
+  status_membro: 'ativo' | 'afastado' | 'mudou_se' | 'falecido' | 'visitante' | 'congregado';
   ativo: boolean;
   observacoes: string | null;
   foto_url: string | null;
@@ -107,6 +111,11 @@ interface IgrejaResumo {
 }
 
 const DEFAULT_TIMEZONE = 'America/Manaus';
+
+// Fichas já abertas nesta sessão: voltar a um membro mostra os dados na hora,
+// enquanto a versão atual chega do servidor. A chave inclui usuário e igreja.
+const detalhesCache = new Map<string, any>();
+const MAX_DETALHES_CACHE = 50;
 
 function parseDateOnly(data: string | null) {
   if (!data) return null;
@@ -326,6 +335,8 @@ interface MembroDetalheProps {
   embutido?: boolean;
   /** Dados já conhecidos (ex.: cache da lista) para render imediato sem spinner. */
   membroInicial?: Partial<Membro> | null;
+  /** Pessoas da igreja já carregadas pela tela (evita buscar de novo). */
+  pessoasConhecidas?: React.ComponentProps<typeof RelacionamentosCard>['pessoasConhecidas'];
   /** Ação do botão "voltar". Padrão: navega para /admin/membros. */
   onVoltar?: () => void;
   /** Chamado após salvar alterações com sucesso (para a lista se atualizar). */
@@ -339,6 +350,7 @@ export default function MembroDetalhe({
   membroId,
   embutido = false,
   membroInicial = null,
+  pessoasConhecidas,
   onVoltar,
   onAtualizado,
   onNavegarMembro,
@@ -362,6 +374,8 @@ export default function MembroDetalhe({
   );
   const [notas, setNotas] = useState<NotaPastoral[]>([]);
   const [loading, setLoading] = useState(!membroInicial);
+  // Só libera a edição com os dados atuais do servidor no formulário.
+  const [dadosAtuais, setDadosAtuais] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState('');
   const [modoEdicao, setModoEdicao] = useState(false);
@@ -403,11 +417,18 @@ export default function MembroDetalhe({
   const [googlePlaceId, setGooglePlaceId] = useState<string | null>(null);
   const [enderecoCompletoEdit, setEnderecoCompletoEdit] = useState('');
   const [complemento, setComplemento] = useState('');
+  const [enderecoPais, setEnderecoPais] = useState('');
+  const [versaoEndereco, setVersaoEndereco] = useState(0);
+
+  // Contatos e endereços adicionais
+  const [contatosDisponiveis, setContatosDisponiveis] = useState(false);
+  const [contatos, setContatos] = useState<ContatoForm[]>([]);
+  const [enderecos, setEnderecos] = useState<EnderecoForm[]>([]);
 
   // Vida eclesiástica
   const [batizado, setBatizado] = useState(false);
   const [classificacaoMembro, setClassificacaoMembro] = useState<string>('');
-  const [isTeste, setIsTeste] = useState(false);
+  const isTeste = membro?.is_teste ?? false;
   const [confirmandoDelete, setConfirmandoDelete] = useState(false);
   const [erroDelete, setErroDelete] = useState('');
   const [transferidoIpb, setTransferidoIpb] = useState(false);
@@ -458,6 +479,7 @@ export default function MembroDetalhe({
       visitante: tr('Visitante', 'Visitante', 'Visitor'),
       congregado: tr('Congregado', 'Congregante', 'Congregant'),
       afastado: tr('Afastado', 'Alejado', 'Away'),
+      mudou_se: tr('Mudou-se', 'Se mudó', 'Moved away'),
       falecido: tr('Falecido', 'Fallecido', 'Deceased'),
     }[status] || status);
   const getMaritalStatusLabel = (value: string | null) =>
@@ -485,12 +507,80 @@ export default function MembroDetalhe({
         }[value] || value)
       : null;
 
+  const usuarioId = user?.id;
+
+  const aplicarDados = useCallback((payload: any) => {
+    const data = payload.data;
+    setMembro(data);
+    setIgrejaResumo(payload.igreja || null);
+    setFotoError(false);
+    setNome(data.nome);
+    setApelido(data.apelido || '');
+    setFotoUrl(data.foto_url || '');
+    setTelefone(data.telefone ? formatPhoneNumber(data.telefone) : '');
+    setDataNascimento(data.data_nascimento || '');
+    setDataCasamento(data.data_casamento || '');
+    setDataBatismo(data.data_batismo || '');
+    setDataProfissaoFe(data.data_profissao_fe || '');
+    setSituacaoSaude(data.situacao_saude || '');
+    setStatusMembro(data.status_membro || 'ativo');
+    setObservacoes(data.observacoes || '');
+    setSexo(data.sexo || '');
+    setEstadoCivil(data.estado_civil || '');
+    setConjugeNome(data.conjuge_nome || '');
+    setConjugeReligiao(data.conjuge_religiao || '');
+    setNomePai(data.nome_pai || '');
+    setNomeMae(data.nome_mae || '');
+    setNaturalidadeCidade(data.naturalidade_cidade || '');
+    setNaturalidadeUf(data.naturalidade_uf || '');
+    setNacionalidade(data.nacionalidade || 'Brasileira');
+    setEscolaridade(data.escolaridade || '');
+    setProfissao(data.profissao || '');
+    setLogradouro(data.logradouro || '');
+    setBairro(data.bairro || '');
+    setCep(data.cep || '');
+    setCidade(data.cidade || '');
+    setUf(data.uf || '');
+    setLatitude(data.latitude ?? null);
+    setLongitude(data.longitude ?? null);
+    setGooglePlaceId(data.google_place_id ?? null);
+    setEnderecoCompletoEdit(data.endereco_completo || '');
+    setComplemento('');
+    setBatizado(data.batizado ?? false);
+    setClassificacaoMembro(data.classificacao_membro || '');
+    setEnderecoPais(data.endereco_pais || '');
+    setContatosDisponiveis(data.contatos_disponiveis ?? false);
+    setContatos(contatosDaApi(data.contatos));
+    setEnderecos(enderecosDaApi(data.enderecos));
+    setVersaoEndereco((v) => v + 1);
+    setTransferidoIpb(data.transferido_ipb ?? false);
+    setTransferidoOutra(data.transferido_outra_denominacao || '');
+    setCursosDiscipulado(data.cursos_discipulado || []);
+    setGrupoFamiliarNome(data.grupo_familiar_nome || '');
+    setGrupoFamiliarLider(data.grupo_familiar_lider || '');
+    setAtividadeAtual(data.atividade_atual || '');
+    setPaisOrigem(data.pais_origem || '');
+    setUniaoEstavelTempo(data.uniao_estavel_tempo || '');
+    const ehIgrejaFicha = podeUsarFichaCandidato(payload.igreja?.slug);
+    setIgrejaSedeCongregacao(data.igreja_sede_congregacao || (ehIgrejaFicha ? 'congregacao_manaus' : ''));
+    setCongregacaoNome(data.congregacao_nome || (ehIgrejaFicha ? CONGREGACAO_MANAUS_PADRAO : ''));
+    setTransferenciaIpbOrigem(data.transferencia_ipb_origem || '');
+    setTransferenciaJurisdicaoSemCarta(data.transferencia_jurisdicao_sem_carta || '');
+    setTransferenciaObservacao(data.transferencia_observacao || '');
+    setPropositoEntrevista(data.proposito_entrevista || '');
+  }, []);
+
   const carregarMembro = useCallback(async () => {
     try {
       setLoading(true);
+      setDadosAtuais(false);
       const params = new URLSearchParams();
       const igrejaId = getStoredChurchId();
       if (igrejaId) params.set('igreja_id', igrejaId);
+
+      const chaveCache = `${usuarioId}:${igrejaId}:${membroId}`;
+      const emCache = detalhesCache.get(chaveCache);
+      if (emCache) aplicarDados(emCache);
 
       const response = await fetch(`/api/pessoas/${membroId}?${params.toString()}`, {
         headers: await buildAuthenticatedHeaders(),
@@ -498,6 +588,7 @@ export default function MembroDetalhe({
       const payload = await response.json();
 
       if (!response.ok) {
+        detalhesCache.delete(chaveCache);
         throw new Error(
           resolveApiErrorMessage(
             locale,
@@ -511,60 +602,10 @@ export default function MembroDetalhe({
         );
       }
 
-      const data = payload.data;
-      setMembro(data);
-      setIgrejaResumo(payload.igreja || null);
-      setFotoError(false);
-      setNome(data.nome);
-      setApelido(data.apelido || '');
-      setFotoUrl(data.foto_url || '');
-      setTelefone(data.telefone ? formatPhoneNumber(data.telefone) : '');
-      setDataNascimento(data.data_nascimento || '');
-      setDataCasamento(data.data_casamento || '');
-      setDataBatismo(data.data_batismo || '');
-      setDataProfissaoFe(data.data_profissao_fe || '');
-      setSituacaoSaude(data.situacao_saude || '');
-      setStatusMembro(data.status_membro || 'ativo');
-      setObservacoes(data.observacoes || '');
-      setSexo(data.sexo || '');
-      setEstadoCivil(data.estado_civil || '');
-      setConjugeNome(data.conjuge_nome || '');
-      setConjugeReligiao(data.conjuge_religiao || '');
-      setNomePai(data.nome_pai || '');
-      setNomeMae(data.nome_mae || '');
-      setNaturalidadeCidade(data.naturalidade_cidade || '');
-      setNaturalidadeUf(data.naturalidade_uf || '');
-      setNacionalidade(data.nacionalidade || 'Brasileira');
-      setEscolaridade(data.escolaridade || '');
-      setProfissao(data.profissao || '');
-      setLogradouro(data.logradouro || '');
-      setBairro(data.bairro || '');
-      setCep(data.cep || '');
-      setCidade(data.cidade || '');
-      setUf(data.uf || '');
-      setLatitude(data.latitude ?? null);
-      setLongitude(data.longitude ?? null);
-      setGooglePlaceId(data.google_place_id ?? null);
-      setEnderecoCompletoEdit(data.endereco_completo || '');
-      setComplemento('');
-      setBatizado(data.batizado ?? false);
-      setClassificacaoMembro(data.classificacao_membro || '');
-      setIsTeste(data.is_teste ?? false);
-      setTransferidoIpb(data.transferido_ipb ?? false);
-      setTransferidoOutra(data.transferido_outra_denominacao || '');
-      setCursosDiscipulado(data.cursos_discipulado || []);
-      setGrupoFamiliarNome(data.grupo_familiar_nome || '');
-      setGrupoFamiliarLider(data.grupo_familiar_lider || '');
-      setAtividadeAtual(data.atividade_atual || '');
-      setPaisOrigem(data.pais_origem || '');
-      setUniaoEstavelTempo(data.uniao_estavel_tempo || '');
-      const ehIgrejaFicha = podeUsarFichaCandidato(payload.igreja?.slug);
-      setIgrejaSedeCongregacao(data.igreja_sede_congregacao || (ehIgrejaFicha ? 'congregacao_manaus' : ''));
-      setCongregacaoNome(data.congregacao_nome || (ehIgrejaFicha ? CONGREGACAO_MANAUS_PADRAO : ''));
-      setTransferenciaIpbOrigem(data.transferencia_ipb_origem || '');
-      setTransferenciaJurisdicaoSemCarta(data.transferencia_jurisdicao_sem_carta || '');
-      setTransferenciaObservacao(data.transferencia_observacao || '');
-      setPropositoEntrevista(data.proposito_entrevista || '');
+      if (detalhesCache.size >= MAX_DETALHES_CACHE) detalhesCache.clear();
+      detalhesCache.set(chaveCache, payload);
+      aplicarDados(payload);
+      setDadosAtuais(true);
     } catch (error) {
       console.error('Erro ao carregar membro:', error);
       setMensagem(
@@ -577,7 +618,7 @@ export default function MembroDetalhe({
     } finally {
       setLoading(false);
     }
-  }, [membroId, tr, locale]);
+  }, [membroId, tr, locale, usuarioId, aplicarDados]);
 
   const carregarNotas = useCallback(async () => {
     try {
@@ -608,11 +649,53 @@ export default function MembroDetalhe({
   }, [membroId, tr]);
 
   useEffect(() => {
-    if (user && podeAcessar && membroId) {
+    if (usuarioId && podeAcessar && membroId) {
       carregarMembro();
       carregarNotas();
     }
-  }, [carregarMembro, carregarNotas, membroId, podeAcessar, user]);
+    // usuarioId, e não user: a renovação da sessão cria outro objeto user e
+    // recarregaria a ficha (apagando uma edição em andamento).
+  }, [carregarMembro, carregarNotas, membroId, podeAcessar, usuarioId]);
+
+  // "Tornar principal" troca os dois de lugar: o principal atual vira adicional.
+  const tornarTelefonePrincipal = (item: ContatoForm) => {
+    const antigo = telefone;
+    setTelefone(item.valor);
+    setContatos((lista) => lista.flatMap((c) =>
+      c.chave !== item.chave ? [c] : antigo.trim() ? [{ ...novoContato('telefone'), valor: antigo }] : []
+    ));
+  };
+
+  const tornarEnderecoPrincipal = (item: EnderecoForm) => {
+    const antigo: EnderecoForm = {
+      ...novoEndereco(),
+      rotulo: 'residencial',
+      // Sem rua estruturada, preserva o endereço digitado por extenso.
+      logradouro: logradouro || (cidade ? '' : enderecoCompletoEdit),
+      bairro, cidade, estado: uf, codigo_postal: cep,
+      pais: enderecoPais || (logradouro || cidade ? 'BR' : ''), latitude, longitude, google_place_id: googlePlaceId,
+      complemento,
+    };
+    setLogradouro([item.logradouro, item.complemento].filter(Boolean).join(', '));
+    setBairro(item.bairro);
+    setCep(item.codigo_postal);
+    setCidade(item.cidade);
+    // A coluna do principal guarda só siglas de 2 letras.
+    setUf(item.estado.trim().length <= 2 ? item.estado.trim() : '');
+    setLatitude(item.latitude);
+    setLongitude(item.longitude);
+    setGooglePlaceId(item.google_place_id);
+    setEnderecoPais(item.pais);
+    setEnderecoCompletoEdit(
+      [item.logradouro, item.complemento, item.bairro, item.cidade, item.estado, item.codigo_postal, item.pais]
+        .filter(Boolean).join(', ')
+    );
+    setComplemento('');
+    setVersaoEndereco((v) => v + 1);
+    setEnderecos((lista) => lista.flatMap((e) =>
+      e.chave !== item.chave ? [e] : antigo.logradouro || antigo.cidade ? [antigo] : []
+    ));
+  };
 
   const salvarAlteracoes = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -662,7 +745,11 @@ export default function MembroDetalhe({
           cursos_discipulado: cursosArray.length > 0 ? cursosArray : null,
           grupo_familiar_nome: grupoFamiliarNome.trim() || null,
           grupo_familiar_lider: grupoFamiliarLider.trim() || null,
-          is_teste: isTeste,
+          ...(contatosDisponiveis && {
+            endereco_pais: enderecoPais || null,
+            contatos: contatos.filter((c) => c.valor.trim()),
+            enderecos: enderecos.filter((e) => e.logradouro.trim() || e.cidade.trim()),
+          }),
           atividade_atual: atividadeAtual.trim() || null,
           pais_origem: paisOrigem.trim() || null,
           uniao_estavel_tempo: uniaoEstavelTempo.trim() || null,
@@ -1047,7 +1134,8 @@ export default function MembroDetalhe({
               )}
               <button
                 onClick={() => setModoEdicao(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium"
+                disabled={!dadosAtuais}
+                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50"
               >
                 <Edit2 className="w-4 h-4" /> {tr('Editar', 'Editar', 'Edit')}
               </button>
@@ -1205,7 +1293,7 @@ export default function MembroDetalhe({
                       <input type="text" value={apelido} onChange={(e) => setApelido(e.target.value)} placeholder={tr('Como é conhecido(a)...', 'Cómo se le conoce...', 'Known as...')} className={inputCls} />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">{tr('Telefone', 'Teléfono', 'Phone')}</label>
+                      <label className="block text-sm font-medium text-slate-700 mb-1">{contatosDisponiveis ? tr('Telefone principal', 'Teléfono principal', 'Primary phone') : tr('Telefone', 'Teléfono', 'Phone')}</label>
                       <input type="tel" value={telefone} onChange={(e) => setTelefone(formatPhoneNumber(e.target.value))} className={inputCls} />
                     </div>
                     <div>
@@ -1223,8 +1311,18 @@ export default function MembroDetalhe({
                         <option value="visitante">{tr('Visitante', 'Visitante', 'Visitor')}</option>
                         <option value="congregado">{tr('Congregado', 'Congregante', 'Congregant')}</option>
                         <option value="afastado">{tr('Afastado', 'Alejado', 'Away')}</option>
+                        <option value="mudou_se">{tr('Mudou-se', 'Se mudó', 'Moved away')}</option>
                         <option value="falecido">{tr('Falecido', 'Fallecido', 'Deceased')}</option>
                       </select>
+                      {statusMembro === 'mudou_se' && (
+                        <p className="mt-1 text-xs text-orange-700">
+                          {tr(
+                            'Foi morar em outra cidade ou estado. Atualize o endereço abaixo.',
+                            'Se fue a vivir a otra ciudad o estado. Actualice la dirección abajo.',
+                            'Moved to another city or state. Update the address below.'
+                          )}
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{tr('Data de Nascimento', 'Fecha de Nacimiento', 'Birth Date')}</label>
@@ -1313,10 +1411,27 @@ export default function MembroDetalhe({
                   </div>
                 </div>
 
+                {/* Outros contatos */}
+                {contatosDisponiveis && (
+                  <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+                    <h3 className="font-semibold text-slate-900 border-b pb-3 flex items-center gap-2">
+                      <Phone className="w-4 h-4" /> {tr('Outros telefones e e-mails', 'Otros teléfonos y correos', 'Other phones and emails')}
+                    </h3>
+                    <EditorContatos tipo="telefone" contatos={contatos} onChange={setContatos} onTornarPrincipal={tornarTelefonePrincipal} />
+                    <div className="pt-4 border-t border-slate-100">
+                      <p className="text-xs text-slate-500 mb-2">
+                        {tr('E-mail principal (login): ', 'Correo principal (acceso): ', 'Primary email (login): ')}
+                        <span className="font-medium text-slate-700">{membro.email || '—'}</span>
+                      </p>
+                      <EditorContatos tipo="email" contatos={contatos} onChange={setContatos} />
+                    </div>
+                  </div>
+                )}
+
                 {/* Endereço */}
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
                   <h3 className="font-semibold text-slate-900 border-b pb-3 flex items-center gap-2">
-                    <MapPin className="w-4 h-4" /> {tr('Endereço', 'Dirección', 'Address')}
+                    <MapPin className="w-4 h-4" /> {contatosDisponiveis ? tr('Endereço principal', 'Dirección principal', 'Primary address') : tr('Endereço', 'Dirección', 'Address')}
                   </h3>
 
                   <div>
@@ -1331,6 +1446,7 @@ export default function MembroDetalhe({
                       )}
                     </p>
                     <EnderecoAutocomplete
+                      key={versaoEndereco}
                       initialValue={enderecoCompletoEdit}
                       onSelect={(e: EnderecoGoogle) => {
                         setLogradouro(e.logradouro);
@@ -1338,6 +1454,7 @@ export default function MembroDetalhe({
                         setCep(e.cep);
                         setCidade(e.cidade);
                         setUf(e.uf);
+                        setEnderecoPais(e.pais || 'BR');
                         setLatitude(e.latitude);
                         setLongitude(e.longitude);
                         setGooglePlaceId(e.google_place_id);
@@ -1380,6 +1497,15 @@ export default function MembroDetalhe({
                     </div>
                   )}
                 </div>
+
+                {contatosDisponiveis && (
+                  <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+                    <h3 className="font-semibold text-slate-900 border-b pb-3 flex items-center gap-2">
+                      <MapPin className="w-4 h-4" /> {tr('Outros endereços', 'Otras direcciones', 'Other addresses')}
+                    </h3>
+                    <EditorEnderecos enderecos={enderecos} onChange={setEnderecos} onTornarPrincipal={tornarEnderecoPrincipal} />
+                  </div>
+                )}
 
                 {/* Vida Eclesiástica */}
                 <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
@@ -1608,6 +1734,7 @@ export default function MembroDetalhe({
                       </div>
                     </div>
                   )}
+                  <ContatosAdicionais contatos={contatos} enderecos={enderecos} paisIgreja={paisIgreja} />
                 </SecaoColapsavel>
 
                 <SecaoColapsavel titulo={tr('Vida Eclesiástica', 'Vida Eclesiástica', 'Church Life')} icone={<Church className="w-5 h-5 text-slate-600" />}>
@@ -1782,6 +1909,7 @@ export default function MembroDetalhe({
                     membro.status_membro === 'visitante' ? 'bg-blue-100 text-blue-800 border-blue-300' :
                     membro.status_membro === 'congregado' ? 'bg-purple-100 text-purple-800 border-purple-300' :
                     membro.status_membro === 'afastado' ? 'bg-yellow-100 text-yellow-800 border-yellow-300' :
+                    membro.status_membro === 'mudou_se' ? 'bg-orange-100 text-orange-800 border-orange-300' :
                     'bg-gray-100 text-gray-800 border-gray-300'
                   }`}>
                     {getStatusLabel(membro.status_membro)}
@@ -1848,16 +1976,26 @@ export default function MembroDetalhe({
                     type="button"
                     onClick={async () => {
                       const novoValor = !isTeste;
-                      setIsTeste(novoValor);
+                      const marcar = (valor: boolean) =>
+                        setMembro((atual) => (atual ? { ...atual, is_teste: valor } : atual));
+                      marcar(novoValor);
                       try {
-                        await fetch(`/api/pessoas/${membroId}`, {
+                        const response = await fetch(`/api/pessoas/${membroId}`, {
                           method: 'PATCH',
                           headers: await buildAuthenticatedHeaders({ 'Content-Type': 'application/json' }),
                           body: JSON.stringify({ is_teste: novoValor, igreja_id: getStoredChurchId() }),
                         });
+                        if (!response.ok) throw new Error('Falha ao gravar');
+                        const emCache = detalhesCache.get(`${usuarioId}:${getStoredChurchId()}:${membroId}`);
+                        if (emCache) emCache.data.is_teste = novoValor;
                         onAtualizado?.();
                       } catch {
-                        setIsTeste(!novoValor);
+                        marcar(!novoValor);
+                        setMensagem(tr(
+                          'Não foi possível alterar o cadastro de teste.',
+                          'No se pudo cambiar el registro de prueba.',
+                          'Could not change the test record.'
+                        ));
                       }
                     }}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
@@ -1926,6 +2064,7 @@ export default function MembroDetalhe({
               autorId={usuarioPermitido?.id}
               podeEditar={permissoes.isSuperAdmin || ['admin', 'pastor', 'presbitero'].includes(usuarioPermitido?.cargo || '')}
               onNavegar={navegarMembro}
+              pessoasConhecidas={pessoasConhecidas}
             />
           </div>
         </div>

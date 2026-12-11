@@ -37,7 +37,7 @@ interface Membro {
   data_batismo: string | null;
   situacao_saude: string | null;
   endereco_completo: string | null;
-  status_membro: 'ativo' | 'afastado' | 'falecido' | 'visitante' | 'congregado';
+  status_membro: 'ativo' | 'afastado' | 'mudou_se' | 'falecido' | 'visitante' | 'congregado';
   ativo: boolean;
   observacoes: string | null;
   sexo: 'M' | 'F' | null;
@@ -71,7 +71,7 @@ type TipoRelacionamentoFamiliar =
   | 'sobrinho' | 'sobrinha' | 'primo' | 'prima';
 
 type FiltroAniversario = 'todos' | 'hoje' | 'mes' | 'proximos7dias';
-type FiltroStatus = 'todos' | 'ativo' | 'afastado' | 'visitante' | 'congregado' | 'falecido';
+type FiltroStatus = 'todos' | 'ativo' | 'afastado' | 'mudou_se' | 'visitante' | 'congregado' | 'falecido';
 type FiltroBatismo = 'todos' | 'batizado' | 'nao_batizado';
 type FiltroGrupo = string;
 type FiltroFaixaEtaria = 'todos' | 'ate_10' | '11_18' | '19_35' | '36_59' | '60_mais';
@@ -317,6 +317,7 @@ export default function PastorarMembrosPage() {
     ({
       ativo: tr('Ativo', 'Activo', 'Active'),
       afastado: tr('Afastado', 'Alejado', 'Away'),
+      mudou_se: tr('Mudou-se', 'Se mudó', 'Moved away'),
       falecido: tr('Falecido', 'Fallecido', 'Deceased'),
       visitante: tr('Visitante', 'Visitante', 'Visitor'),
       congregado: tr('Congregado', 'Congregante', 'Congregant'),
@@ -351,7 +352,7 @@ export default function PastorarMembrosPage() {
       : null;
 
   const getStatusCor = (status: string) =>
-    ({ ativo: 'bg-green-100 text-green-800 border-green-300', afastado: 'bg-yellow-100 text-yellow-800 border-yellow-300', falecido: 'bg-gray-100 text-gray-800 border-gray-300', visitante: 'bg-blue-100 text-blue-800 border-blue-300', congregado: 'bg-purple-100 text-purple-800 border-purple-300' }[status] || 'bg-slate-100 text-slate-800 border-slate-300');
+    ({ ativo: 'bg-green-100 text-green-800 border-green-300', afastado: 'bg-yellow-100 text-yellow-800 border-yellow-300', mudou_se: 'bg-orange-100 text-orange-800 border-orange-300', falecido: 'bg-gray-100 text-gray-800 border-gray-300', visitante: 'bg-blue-100 text-blue-800 border-blue-300', congregado: 'bg-purple-100 text-purple-800 border-purple-300' }[status] || 'bg-slate-100 text-slate-800 border-slate-300');
 
   const enderecoResumido = (m: Membro) => {
     if (m.bairro && m.cidade) return `${m.bairro}, ${m.cidade}/${m.uf || ''}`;
@@ -1051,6 +1052,7 @@ export default function PastorarMembrosPage() {
                 membroId={membroSelecionadoId}
                 embutido
                 membroInicial={membros.find(m => m.id === membroSelecionadoId) ?? null}
+                pessoasConhecidas={membros}
                 onVoltar={() => setMembroSelecionadoId(null)}
                 onNavegarMembro={(id) => setMembroSelecionadoId(id)}
                 onAtualizado={() => void carregarMembros(true)}
@@ -1184,6 +1186,7 @@ export default function PastorarMembrosPage() {
                   <option value="visitante">{tr('Visitantes', 'Visitantes', 'Visitors')}</option>
                   <option value="congregado">{tr('Congregados', 'Congregantes', 'Congregants')}</option>
                   <option value="afastado">{tr('Afastados', 'Alejados', 'Away')}</option>
+                  <option value="mudou_se">{tr('Mudaram-se', 'Se mudaron', 'Moved away')}</option>
                   <option value="falecido">{tr('Falecidos', 'Fallecidos', 'Deceased')}</option>
                 </select>
                 <select value={filtroAniversario} onChange={e => setFiltroAniversario(e.target.value as FiltroAniversario)}

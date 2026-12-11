@@ -87,6 +87,7 @@ const STATUS_COLORS: Record<string, string> = {
   congregado: '#2563eb',
   visitante: '#d97706',
   afastado: '#7c3aed',
+  mudou_se: '#c2410c',
   falecido: '#64748b',
   sem_status: '#94a3b8',
 };
@@ -228,6 +229,7 @@ export default function DashboardPage() {
       congregado: t('dashboard.status.congregado'),
       visitante: t('dashboard.status.visitante'),
       afastado: t('dashboard.status.afastado'),
+      mudou_se: t('dashboard.status.mudou_se'),
       falecido: t('dashboard.status.falecido'),
       sem_status: t('dashboard.status.sem_status'),
     };

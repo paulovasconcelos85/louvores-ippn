@@ -3,6 +3,13 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getUserPermissionContext } from '@/lib/server-church';
 import { apiError, apiSuccess } from '@/lib/api-response';
+import {
+  carregarContatos,
+  contatosSchema,
+  enderecosSchema,
+  salvarContatos,
+  semRepetidos,
+} from '@/lib/contatos';
 
 const supabaseAdmin = createClient<Database>(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -143,7 +150,10 @@ export async function GET(
       return apiError('PERSON_NOT_FOUND', 404, 'Pessoa não encontrada');
     }
 
-    const temAcesso = await pessoaTemAcesso(pessoa.id, pessoa.usuario_id);
+    const [temAcesso, adicionais] = await Promise.all([
+      pessoaTemAcesso(pessoa.id, pessoa.usuario_id),
+      carregarContatos(supabaseAdmin, pessoa.id),
+    ]);
 
     let outrasPessoasMesmoTelefone: string[] = [];
     if (pessoa.telefone) {
@@ -176,6 +186,9 @@ export async function GET(
       ...pessoa,
       tem_acesso: temAcesso || Boolean(pessoa.usuario_id),
       outras_pessoas_mesmo_telefone: outrasPessoasMesmoTelefone,
+      contatos_disponiveis: adicionais !== null,
+      contatos: adicionais?.contatos || [],
+      enderecos: adicionais?.enderecos || [],
       igreja_id: pessoa.pessoas_igrejas?.[0]?.igreja_id || igrejaId,
       cargo: pessoa.pessoas_igrejas?.[0]?.cargo || pessoa.cargo,
       status_membro: pessoa.pessoas_igrejas?.[0]?.status_membro || pessoa.status_membro,
@@ -243,6 +256,8 @@ export async function PATCH(
       ativo,
       observacoes,
       status_membro,
+      contatos: contatosBrutos,
+      enderecos: enderecosBrutos,
       ...restoDados
     } = body;
     delete restoDados.tem_acesso;
@@ -264,6 +279,13 @@ export async function PATCH(
 
     if (!igrejaId) {
       return apiError('CHURCH_REQUIRED', 400, 'Nenhuma igreja selecionada.');
+    }
+
+    const contatosValidos = contatosSchema.optional().safeParse(contatosBrutos);
+    const enderecosValidos = enderecosSchema.optional().safeParse(enderecosBrutos);
+    const erroContatos = contatosValidos.error || enderecosValidos.error;
+    if (erroContatos) {
+      return apiError('PERSON_CONTACTS_INVALID', 400, erroContatos.issues[0]?.message || 'Contato adicional inválido.');
     }
 
     // Verificar se pessoa existe
@@ -329,6 +351,11 @@ export async function PATCH(
       .single();
 
     if (error) throw error;
+
+    await salvarContatos(supabaseAdmin, id, {
+      contatos: contatosValidos.data && semRepetidos(contatosValidos.data, pessoa),
+      enderecos: enderecosValidos.data,
+    });
 
     const dadosVinculo: any = {
       pessoa_id: id,

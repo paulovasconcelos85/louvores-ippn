@@ -2185,6 +2185,7 @@ export type Database = {
           data_profissao_fe: string | null
           email: string | null
           endereco_completo: string | null
+          endereco_pais: string | null
           escolaridade: string | null
           estado_civil: string | null
           foto_url: string | null
@@ -2249,6 +2250,7 @@ export type Database = {
           data_profissao_fe?: string | null
           email?: string | null
           endereco_completo?: string | null
+          endereco_pais?: string | null
           escolaridade?: string | null
           estado_civil?: string | null
           foto_url?: string | null
@@ -2313,6 +2315,7 @@ export type Database = {
           data_profissao_fe?: string | null
           email?: string | null
           endereco_completo?: string | null
+          endereco_pais?: string | null
           escolaridade?: string | null
           estado_civil?: string | null
           foto_url?: string | null
@@ -2352,6 +2355,132 @@ export type Database = {
           usuario_id?: string | null
         }
         Relationships: []
+      }
+      pessoas_contatos: {
+        Row: {
+          atualizado_em: string
+          criado_em: string
+          id: string
+          observacao: string | null
+          ordem: number
+          pessoa_id: string
+          rotulo: string
+          tipo: string
+          valor: string
+        }
+        Insert: {
+          atualizado_em?: string
+          criado_em?: string
+          id?: string
+          observacao?: string | null
+          ordem?: number
+          pessoa_id: string
+          rotulo?: string
+          tipo: string
+          valor: string
+        }
+        Update: {
+          atualizado_em?: string
+          criado_em?: string
+          id?: string
+          observacao?: string | null
+          ordem?: number
+          pessoa_id?: string
+          rotulo?: string
+          tipo?: string
+          valor?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pessoas_contatos_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pessoas_contatos_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "view_familias"
+            referencedColumns: ["pessoa_id"]
+          },
+        ]
+      }
+      pessoas_enderecos: {
+        Row: {
+          atualizado_em: string
+          bairro: string | null
+          cidade: string | null
+          codigo_postal: string | null
+          complemento: string | null
+          criado_em: string
+          estado: string | null
+          google_place_id: string | null
+          id: string
+          latitude: number | null
+          logradouro: string | null
+          longitude: number | null
+          observacao: string | null
+          ordem: number
+          pais: string | null
+          pessoa_id: string
+          rotulo: string
+        }
+        Insert: {
+          atualizado_em?: string
+          bairro?: string | null
+          cidade?: string | null
+          codigo_postal?: string | null
+          complemento?: string | null
+          criado_em?: string
+          estado?: string | null
+          google_place_id?: string | null
+          id?: string
+          latitude?: number | null
+          logradouro?: string | null
+          longitude?: number | null
+          observacao?: string | null
+          ordem?: number
+          pais?: string | null
+          pessoa_id: string
+          rotulo?: string
+        }
+        Update: {
+          atualizado_em?: string
+          bairro?: string | null
+          cidade?: string | null
+          codigo_postal?: string | null
+          complemento?: string | null
+          criado_em?: string
+          estado?: string | null
+          google_place_id?: string | null
+          id?: string
+          latitude?: number | null
+          logradouro?: string | null
+          longitude?: number | null
+          observacao?: string | null
+          ordem?: number
+          pais?: string | null
+          pessoa_id?: string
+          rotulo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pessoas_enderecos_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pessoas_enderecos_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "view_familias"
+            referencedColumns: ["pessoa_id"]
+          },
+        ]
       }
       pessoas_igrejas: {
         Row: {
