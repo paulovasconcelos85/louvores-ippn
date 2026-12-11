@@ -43,7 +43,6 @@ interface Atalho {
   href: string;
   rotulo: string;
   icone: LucideIcon;
-  cor: string;
   visivel: boolean;
   novos?: number;
 }
@@ -304,20 +303,20 @@ export default function AdminPage() {
   // Ordem pelo uso na semana. A Tesouraria fica por último porque a permissão
   // dela chega depois: assim nenhum botão muda de lugar.
   const atalhos: Atalho[] = [
-    { href: '/cultos', rotulo: tr('Boletins', 'Boletines', 'Bulletins'), icone: BookOpenText, cor: 'bg-emerald-600', visivel: permissoes.podeGerenciarCultos },
-    { href: '/admin/escalas', rotulo: tr('Escalas', 'Escalas', 'Schedules'), icone: Calendar, cor: 'bg-purple-600', visivel: permissoes.podeGerenciarEscalas },
-    { href: '/canticos', rotulo: tr('Músicas', 'Música', 'Music'), icone: Music, cor: 'bg-rose-600', visivel: permissoes.podeGerenciarCanticos },
-    { href: '/admin/membros', rotulo: tr('Pastorear Membros', 'Pastorear Miembros', 'Member Care'), icone: UserCog, cor: 'bg-blue-600', visivel: podeAcessarMembros },
-    { href: '/admin/pedidos-pastorais', rotulo: tr('Pedidos', 'Solicitudes', 'Requests'), icone: MessageSquareHeart, cor: 'bg-cyan-600', visivel: podeAcessarPedidosPastorais, novos: unreadNotifications.pastoral },
-    { href: '/admin/usuarios', rotulo: tr('Usuários', 'Usuarios', 'Users'), icone: Users, cor: 'bg-teal-600', visivel: permissoes.podeGerenciarUsuarios },
-    { href: '/eventos', rotulo: tr('Eventos', 'Eventos', 'Events'), icone: CalendarDays, cor: 'bg-orange-600', visivel: true },
-    { href: '/recursos', rotulo: tr('Recursos', 'Recursos', 'Resources'), icone: Library, cor: 'bg-indigo-600', visivel: true },
-    { href: '/dashboard', rotulo: tr('Estatísticas', 'Estadísticas', 'Statistics'), icone: BarChart3, cor: 'bg-sky-600', visivel: true },
-    { href: '/admin/igrejas', rotulo: tr('Dados da igreja', 'Datos de la iglesia', 'Church details'), icone: Settings, cor: 'bg-slate-600', visivel: podeGerenciarIgreja && !permissoes.isSuperAdmin },
-    { href: '/admin/igrejas', rotulo: tr('Igrejas', 'Iglesias', 'Churches'), icone: Globe, cor: 'bg-amber-600', visivel: permissoes.isSuperAdmin },
-    { href: '/admin/oikos-leads', rotulo: tr('Leads OIKOS', 'Leads OIKOS', 'OIKOS Leads'), icone: MessageSquareText, cor: 'bg-slate-900', visivel: permissoes.isSuperAdmin },
-    { href: '/ajuda', rotulo: tr('Ajuda', 'Ayuda', 'Help'), icone: HelpCircle, cor: 'bg-slate-500', visivel: true },
-    { href: '/financas', rotulo: tr('Tesouraria', 'Tesorería', 'Treasury'), icone: Wallet, cor: 'bg-green-700', visivel: veTesouraria },
+    { href: '/cultos', rotulo: tr('Boletins', 'Boletines', 'Bulletins'), icone: BookOpenText, visivel: permissoes.podeGerenciarCultos },
+    { href: '/admin/escalas', rotulo: tr('Escalas', 'Escalas', 'Schedules'), icone: Calendar, visivel: permissoes.podeGerenciarEscalas },
+    { href: '/canticos', rotulo: tr('Músicas', 'Música', 'Music'), icone: Music, visivel: permissoes.podeGerenciarCanticos },
+    { href: '/admin/membros', rotulo: tr('Pastorear Membros', 'Pastorear Miembros', 'Member Care'), icone: UserCog, visivel: podeAcessarMembros },
+    { href: '/admin/pedidos-pastorais', rotulo: tr('Pedidos', 'Solicitudes', 'Requests'), icone: MessageSquareHeart, visivel: podeAcessarPedidosPastorais, novos: unreadNotifications.pastoral },
+    { href: '/admin/usuarios', rotulo: tr('Usuários', 'Usuarios', 'Users'), icone: Users, visivel: permissoes.podeGerenciarUsuarios },
+    { href: '/eventos', rotulo: tr('Eventos', 'Eventos', 'Events'), icone: CalendarDays, visivel: true },
+    { href: '/recursos', rotulo: tr('Recursos', 'Recursos', 'Resources'), icone: Library, visivel: true },
+    { href: '/dashboard', rotulo: tr('Estatísticas', 'Estadísticas', 'Statistics'), icone: BarChart3, visivel: true },
+    { href: '/admin/igrejas', rotulo: tr('Dados da igreja', 'Datos de la iglesia', 'Church details'), icone: Settings, visivel: podeGerenciarIgreja && !permissoes.isSuperAdmin },
+    { href: '/admin/igrejas', rotulo: tr('Igrejas', 'Iglesias', 'Churches'), icone: Globe, visivel: permissoes.isSuperAdmin },
+    { href: '/admin/oikos-leads', rotulo: tr('Leads OIKOS', 'Leads OIKOS', 'OIKOS Leads'), icone: MessageSquareText, visivel: permissoes.isSuperAdmin },
+    { href: '/ajuda', rotulo: tr('Ajuda', 'Ayuda', 'Help'), icone: HelpCircle, visivel: true },
+    { href: '/financas', rotulo: tr('Tesouraria', 'Tesorería', 'Treasury'), icone: Wallet, visivel: veTesouraria },
   ];
 
   const primeirosPassos =
@@ -350,19 +349,17 @@ export default function AdminPage() {
             aria-label={tr('Atalhos do painel', 'Accesos del panel', 'Panel shortcuts')}
             className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5 lg:gap-4"
           >
-            {atalhos.filter((atalho) => atalho.visivel).map(({ href, rotulo, icone: Icone, cor, novos }) => (
+            {atalhos.filter((atalho) => atalho.visivel).map(({ href, rotulo, icone: Icone, novos }) => (
               <Link
                 key={href}
                 href={href}
-                className="relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-1 py-2 text-center shadow-sm hover:border-emerald-600 hover:bg-emerald-50 active:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-emerald-600 sm:min-h-28 lg:min-h-32"
+                className="relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border border-[#1e1208]/15 bg-white px-1 py-2 text-center hover:border-emerald-600 hover:bg-emerald-50 active:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-emerald-600 sm:min-h-28 lg:min-h-32"
               >
-                <span className={`flex h-11 w-11 items-center justify-center rounded-lg text-white lg:h-12 lg:w-12 ${cor}`}>
-                  <Icone className="h-6 w-6" />
-                </span>
+                <Icone className="h-8 w-8 text-emerald-600 lg:h-9 lg:w-9" strokeWidth={1.5} aria-hidden />
                 <span className="text-sm font-semibold leading-tight text-slate-900 lg:text-base">{rotulo}</span>
                 {novos ? (
                   <span
-                    className="absolute right-2 top-2 inline-flex min-w-6 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white"
+                    className="absolute right-2 top-2 inline-flex min-w-6 items-center justify-center rounded-full bg-rubrica px-1.5 py-0.5 text-xs font-bold text-white"
                     aria-label={tr(`${novos} não lidos`, `${novos} sin leer`, `${novos} unread`)}
                   >
                     {novos}
