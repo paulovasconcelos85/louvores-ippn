@@ -94,7 +94,9 @@ export default function PrimeirosPassos({ igrejaId, boasVindas }: { igrejaId: st
   const [etapas, setEtapas] = useState<Etapa[]>([]);
   const [slug, setSlug] = useState<string | null>(null);
   const [oculto, setOculto] = useState(false);
-  const [aberto, setAberto] = useState(true);
+  // Recolhido, a não ser na chegada de uma igreja nova.
+  const [abertoManual, setAberto] = useState<boolean | null>(null);
+  const aberto = abertoManual ?? Boolean(boasVindas);
   const [copiado, setCopiado] = useState(false);
 
   useEffect(() => {
@@ -154,7 +156,7 @@ export default function PrimeirosPassos({ igrejaId, boasVindas }: { igrejaId: st
   };
 
   return (
-    <section className="mb-8 overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-sm">
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       {boasVindas && (
         <div className="flex items-start gap-3 bg-emerald-600 px-5 py-4 text-white sm:px-6">
           <PartyPopper className="mt-0.5 h-5 w-5 shrink-0" />
@@ -171,8 +173,8 @@ export default function PrimeirosPassos({ igrejaId, boasVindas }: { igrejaId: st
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
-        <button type="button" onClick={() => setAberto((v) => !v)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+      <div className="flex items-center justify-between gap-3 px-4 py-2">
+        <button type="button" onClick={() => setAberto(!aberto)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-bold text-emerald-800">
             {feitas}/{total}
           </span>

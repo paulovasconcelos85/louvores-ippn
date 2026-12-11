@@ -2,26 +2,25 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  Users, 
-  UserCog, 
-  Calendar, 
-  Music, 
+import {
+  Users,
+  UserCog,
+  Calendar,
+  Music,
   CalendarDays,
   BarChart3,
+  BookOpenText,
   CheckCircle2,
+  ChevronRight,
   AlertCircle,
   Library,
-  MapPin,
-  Star,
-  Church,
-  UserCheck,
   Globe,
   MessageSquareHeart,
   MessageSquareText,
   HelpCircle,
   Settings,
-  Wallet
+  Wallet,
+  type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -39,6 +38,15 @@ import PerfilRepertorioResumo from '@/components/PerfilRepertorioResumo';
 import PrimeirosPassos from '@/components/PrimeirosPassos';
 import VersiculoDoDia from '@/components/VersiculoDoDia';
 import { useAcessoFinancas } from '@/hooks/useAcessoFinancas';
+
+interface Atalho {
+  href: string;
+  rotulo: string;
+  icone: LucideIcon;
+  cor: string;
+  visivel: boolean;
+  novos?: number;
+}
 
 interface MinhaProximaEscala {
   escala_id: string;
@@ -291,445 +299,115 @@ export default function AdminPage() {
     permissoes.isSuperAdmin || ['pastor', 'seminarista'].includes(usuarioPermitido?.cargo || '');
   const podeGerenciarIgreja =
     permissoes.isSuperAdmin || ['pastor', 'admin'].includes(usuarioPermitido?.cargo || '');
-  const nomeIgreja = igrejaAtual?.nome || tr('sua igreja', 'su iglesia', 'your church');
-  const tituloHub = igrejaAtual?.sigla ? `OIKOS Hub • ${igrejaAtual.sigla}` : 'OIKOS Hub';
+  const nomeIgreja = igrejaAtual?.sigla || igrejaAtual?.nome || 'OIKOS Hub';
+
+  // Ordem pelo uso na semana. A Tesouraria fica por último porque a permissão
+  // dela chega depois: assim nenhum botão muda de lugar.
+  const atalhos: Atalho[] = [
+    { href: '/cultos', rotulo: tr('Boletins', 'Boletines', 'Bulletins'), icone: BookOpenText, cor: 'bg-emerald-600', visivel: permissoes.podeGerenciarCultos },
+    { href: '/admin/escalas', rotulo: tr('Escalas', 'Escalas', 'Schedules'), icone: Calendar, cor: 'bg-purple-600', visivel: permissoes.podeGerenciarEscalas },
+    { href: '/canticos', rotulo: tr('Músicas', 'Música', 'Music'), icone: Music, cor: 'bg-rose-600', visivel: permissoes.podeGerenciarCanticos },
+    { href: '/admin/membros', rotulo: tr('Pastorear Membros', 'Pastorear Miembros', 'Member Care'), icone: UserCog, cor: 'bg-blue-600', visivel: podeAcessarMembros },
+    { href: '/admin/pedidos-pastorais', rotulo: tr('Pedidos', 'Solicitudes', 'Requests'), icone: MessageSquareHeart, cor: 'bg-cyan-600', visivel: podeAcessarPedidosPastorais, novos: unreadNotifications.pastoral },
+    { href: '/admin/usuarios', rotulo: tr('Usuários', 'Usuarios', 'Users'), icone: Users, cor: 'bg-teal-600', visivel: permissoes.podeGerenciarUsuarios },
+    { href: '/eventos', rotulo: tr('Eventos', 'Eventos', 'Events'), icone: CalendarDays, cor: 'bg-orange-600', visivel: true },
+    { href: '/recursos', rotulo: tr('Recursos', 'Recursos', 'Resources'), icone: Library, cor: 'bg-indigo-600', visivel: true },
+    { href: '/dashboard', rotulo: tr('Estatísticas', 'Estadísticas', 'Statistics'), icone: BarChart3, cor: 'bg-sky-600', visivel: true },
+    { href: '/admin/igrejas', rotulo: tr('Dados da igreja', 'Datos de la iglesia', 'Church details'), icone: Settings, cor: 'bg-slate-600', visivel: podeGerenciarIgreja && !permissoes.isSuperAdmin },
+    { href: '/admin/igrejas', rotulo: tr('Igrejas', 'Iglesias', 'Churches'), icone: Globe, cor: 'bg-amber-600', visivel: permissoes.isSuperAdmin },
+    { href: '/admin/oikos-leads', rotulo: tr('Leads OIKOS', 'Leads OIKOS', 'OIKOS Leads'), icone: MessageSquareText, cor: 'bg-slate-900', visivel: permissoes.isSuperAdmin },
+    { href: '/ajuda', rotulo: tr('Ajuda', 'Ayuda', 'Help'), icone: HelpCircle, cor: 'bg-slate-500', visivel: true },
+    { href: '/financas', rotulo: tr('Tesouraria', 'Tesorería', 'Treasury'), icone: Wallet, cor: 'bg-green-700', visivel: veTesouraria },
+  ];
+
+  const primeirosPassos =
+    igrejaAtual?.id && podeGerenciarIgreja ? (
+      <PrimeirosPassos igrejaId={igrejaAtual.id} boasVindas={boasVindas} />
+    ) : null;
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Welcome Card */}
-        <div className="bg-gradient-to-br from-emerald-700 to-emerald-600 rounded-2xl p-8 text-white mb-8">
-          <h2 className="text-3xl font-bold mb-2 flex items-center gap-3">
-            <Church className="w-8 h-8" />
-            {tr('Bem-vindo ao', 'Bienvenido a', 'Welcome to')} {tituloHub}
-          </h2>
-          <p className="text-emerald-100 mb-4 text-sm sm:text-base">
-            {tr('Painel administrativo de', 'Panel administrativo de', 'Administrative panel for')} {nomeIgreja}
-          </p>
-          <div className="flex items-center gap-3 mb-4 flex-wrap">
-            <div className="flex items-center gap-2 text-emerald-100">
-              <UserCheck className="w-4 h-4" />
-              <span>{tr('Usuário:', 'Usuario:', 'User:')} <span className="font-semibold text-white">{usuarioPermitido?.nome || user.email}</span></span>
-            </div>
-            {usuarioPermitido?.cargo && (
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getCargoCor(usuarioPermitido.cargo)}`}>
+    <div className="min-h-[calc(100svh-5rem)] bg-slate-50">
+      <div className="mx-auto max-w-5xl px-3 pb-24 sm:px-6">
+        {/* Igreja recém-criada: o roteiro vem antes de tudo. */}
+        {boasVindas && primeirosPassos ? <div className="pt-4">{primeirosPassos}</div> : null}
+
+        {/* Só título e botões, para nada que carregue depois os empurrar. */}
+        <section className="flex flex-col justify-center py-4 lg:min-h-[calc(100svh-5rem-8rem)]">
+          <div className="mb-4 flex min-w-0 items-center gap-2 px-1 text-sm text-slate-600">
+            <h1 className="shrink-0 text-lg font-bold text-slate-900">{nomeIgreja}</h1>
+            <span aria-hidden>·</span>
+            <span className="truncate">{usuarioPermitido.nome || user.email}</span>
+            {permissoes.isSuperAdmin ? (
+              <span className="shrink-0 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-semibold text-yellow-900">Super Admin</span>
+            ) : usuarioPermitido.cargo ? (
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${getCargoCor(usuarioPermitido.cargo)}`}>
                 {getCargoDisplayLabel(usuarioPermitido.cargo)}
               </span>
-            )}
-            {permissoes.isSuperAdmin && (
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-900 border-2 border-yellow-400 flex items-center gap-1">
-                <Star className="w-3 h-3" />
-                Super Admin
-              </span>
-            )}
+            ) : null}
           </div>
-          <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 inline-flex items-center gap-2">
-            <MapPin className="w-4 h-4" />
-            <p className="text-sm">
-              {tr(
-                'Gerencie cultos, músicas, escalas e membros',
-                'Gestiona cultos, música, escalas y miembros',
-                'Manage services, music, schedules, and members'
-              )}
-            </p>
-          </div>
-        </div>
 
-        <VersiculoDoDia locale={locale} variante="painel" />
-
-        {igrejaAtual?.id && podeGerenciarIgreja ? (
-          <PrimeirosPassos igrejaId={igrejaAtual.id} boasVindas={boasVindas} />
-        ) : null}
-
-        {igrejaAtual?.id ? <PerfilRepertorioResumo igrejaId={igrejaAtual.id} /> : null}
-
-        {/* Aviso de Próxima Escala */}
-        {proximaEscala && (
-          <div className={`${
-            proximaEscala.confirmado 
-              ? 'bg-green-50 border-green-300' 
-              : 'bg-amber-50 border-amber-400'
-          } border-2 rounded-xl p-5 mb-8 shadow-sm`}>
-            <div className="flex items-start gap-4">
-              {proximaEscala.confirmado ? (
-                <CheckCircle2 className="w-10 h-10 text-green-600 flex-shrink-0" />
-              ) : (
-                <AlertCircle className="w-10 h-10 text-amber-600 flex-shrink-0" />
-              )}
-              <div className="flex-1">
-                <div className="flex items-center gap-3 mb-2 flex-wrap">
-                  <p className={`font-bold text-lg flex items-center gap-2 ${
-                    proximaEscala.confirmado ? 'text-green-900' : 'text-amber-900'
-                  }`}>
-                    <Music className="w-5 h-5" />
-                    {proximaEscala.confirmado 
-                      ? tr('Você está escalado e confirmado!', '¡Estás asignado y confirmado!', 'You are scheduled and confirmed!')
-                      : tr('Você está escalado - Confirme sua presença!', 'Estás asignado - ¡Confirma tu asistencia!', 'You are scheduled - Confirm your attendance!')}
-                  </p>
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                    proximaEscala.confirmado 
-                      ? 'bg-green-200 text-green-800' 
-                      : 'bg-amber-200 text-amber-900'
-                  }`}>
-                    {proximaEscala.confirmado ? tr('CONFIRMADO', 'CONFIRMADO', 'CONFIRMED') : tr('PENDENTE', 'PENDIENTE', 'PENDING')}
-                  </span>
-                </div>
-                
-                <div className={`${
-                  proximaEscala.confirmado ? 'text-green-700' : 'text-amber-700'
-                } mb-3`}>
-                  <p className="font-semibold flex items-center gap-2">
-                    <CalendarDays className="w-4 h-4" />
-                    {new Date(proximaEscala.data + 'T00:00:00').toLocaleDateString(intlLocale, {
-                      weekday: 'long',
-                      day: '2-digit',
-                      month: 'long'
-                    })} {tr('às', 'a las', 'at')} {proximaEscala.hora_inicio}
-                  </p>
-                  <p className="text-sm mt-1 flex items-center gap-2">
-                    <Church className="w-3.5 h-3.5" />
-                    {getTipoCultoLabel(proximaEscala.tipo_culto)}
-                    <span className="mx-1">•</span>
-                    <Music className="w-3.5 h-3.5" />
-                    <span className="font-semibold">{proximaEscala.funcao}</span>
-                  </p>
-                </div>
-
-                {!proximaEscala.confirmado && (
-                  <div className={`bg-amber-100 border border-amber-300 rounded-lg p-3 text-sm mb-3 ${
-                    proximaEscala.confirmado ? 'text-green-800' : 'text-amber-800'
-                  }`}>
-                    <p className="font-semibold mb-1 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4" />
-                      {tr('Por favor, confirme sua presença:', 'Por favor, confirma tu asistencia:', 'Please confirm your attendance:')}
-                    </p>
-                    <p>{tr(
-                      'Entre em contato com o responsável pelas escalas ou acesse a página de escalas para confirmar.',
-                      'Ponte en contacto con el responsable de las escalas o accede a la página de escalas para confirmar.',
-                      'Contact the person responsible for schedules or open the schedule page to confirm.'
-                    )}</p>
-                  </div>
-                )}
-
-                <button
-                  onClick={() => router.push(`/escala/${proximaEscala.escala_id}`)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
-                    proximaEscala.confirmado
-                      ? 'bg-green-600 hover:bg-green-700 text-white'
-                      : 'bg-amber-600 hover:bg-amber-700 text-white'
-                  }`}
-                >
-                  {proximaEscala.confirmado ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      {tr('Ver Detalhes da Escala', 'Ver detalles de la escala', 'View Schedule Details')}
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4" />
-                      {tr('Confirmar Presença', 'Confirmar asistencia', 'Confirm Attendance')}
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Cards */}
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {permissoes.podeGerenciarUsuarios && (
-            <button
-              onClick={() => router.push('/admin/usuarios')}
-              className="bg-white rounded-xl p-6 shadow-sm border-2 border-emerald-600 hover:shadow-lg transition-all text-left group"
-            >
-              <div className="w-12 h-12 bg-emerald-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <Users className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                {tr('Gerenciar Usuários', 'Gestionar Usuarios', 'Manage Users')}
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr('Controle quem pode acessar o sistema', 'Controla quién puede acceder al sistema', 'Control who can access the system')}
-              </p>
-              <span className="text-xs text-emerald-700 font-semibold bg-emerald-100 px-3 py-1 rounded-full inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" />
-                {tr('Disponível', 'Disponible', 'Available')}
-              </span>
-            </button>
-          )}
-
-          {podeAcessarMembros && (
-            <button
-              onClick={() => router.push('/admin/membros')}
-              className="bg-white rounded-xl p-6 shadow-sm border-2 border-blue-600 hover:shadow-lg transition-all text-left group"
-            >
-              <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <UserCog className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                {tr('Pastorear Membros', 'Pastorear Miembros', 'Member Care')}
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr('Acompanhamento e cuidado pastoral', 'Seguimiento y cuidado pastoral', 'Pastoral follow-up and care')}
-              </p>
-              <span className="text-xs text-blue-700 font-semibold bg-blue-100 px-3 py-1 rounded-full inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" />
-                {tr('Disponível', 'Disponible', 'Available')}
-              </span>
-            </button>
-          )}
-
-          {podeAcessarPedidosPastorais && (
-            <button
-              onClick={() => router.push('/admin/pedidos-pastorais')}
-              className="bg-white rounded-xl p-6 shadow-sm border-2 border-cyan-600 hover:shadow-lg transition-all text-left group"
-            >
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <div className="w-12 h-12 bg-cyan-600 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <MessageSquareHeart className="w-6 h-6 text-white" />
-                </div>
-                {unreadNotifications.pastoral > 0 ? (
-                  <span className="inline-flex min-w-9 items-center justify-center rounded-full bg-rose-600 px-3 py-1 text-xs font-bold text-white shadow-sm">
-                    {unreadNotifications.pastoral}
+          <nav
+            aria-label={tr('Atalhos do painel', 'Accesos del panel', 'Panel shortcuts')}
+            className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-5 lg:gap-4"
+          >
+            {atalhos.filter((atalho) => atalho.visivel).map(({ href, rotulo, icone: Icone, cor, novos }) => (
+              <Link
+                key={href}
+                href={href}
+                className="relative flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-1 py-2 text-center shadow-sm hover:border-emerald-600 hover:bg-emerald-50 active:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-emerald-600 sm:min-h-28 lg:min-h-32"
+              >
+                <span className={`flex h-11 w-11 items-center justify-center rounded-lg text-white lg:h-12 lg:w-12 ${cor}`}>
+                  <Icone className="h-6 w-6" />
+                </span>
+                <span className="text-sm font-semibold leading-tight text-slate-900 lg:text-base">{rotulo}</span>
+                {novos ? (
+                  <span
+                    className="absolute right-2 top-2 inline-flex min-w-6 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white"
+                    aria-label={tr(`${novos} não lidos`, `${novos} sin leer`, `${novos} unread`)}
+                  >
+                    {novos}
                   </span>
                 ) : null}
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                {tr('Pedidos', 'Solicitudes', 'Requests')}
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr(
-                  'Caixa de entrada para oração, aconselhamento e visitas',
-                  'Bandeja de entrada para oración, consejería y visitas',
-                  'Inbox for prayer, counseling, and visits'
-                )}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-cyan-700 font-semibold bg-cyan-100 px-3 py-1 rounded-full inline-flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" />
-                  {tr('Disponível', 'Disponible', 'Available')}
-                </span>
-                {unreadNotifications.pastoral > 0 ? (
-                  <span className="text-xs text-rose-700 font-semibold bg-rose-100 px-3 py-1 rounded-full inline-flex items-center gap-1">
-                    <AlertCircle className="w-3 h-3" />
-                    {locale === 'es'
-                      ? `${unreadNotifications.pastoral} nuevo${unreadNotifications.pastoral === 1 ? '' : 's'}`
-                      : locale === 'en'
-                        ? `${unreadNotifications.pastoral} new`
-                        : `${unreadNotifications.pastoral} novo${unreadNotifications.pastoral === 1 ? '' : 's'}`}
-                  </span>
-                ) : null}
-              </div>
-            </button>
-          )}
+              </Link>
+            ))}
+          </nav>
+        </section>
 
-          {permissoes.podeGerenciarEscalas && (
-            <button
-              onClick={() => router.push('/admin/escalas')}
-              className="bg-white rounded-xl p-6 shadow-sm border-2 border-purple-600 hover:shadow-lg transition-all text-left group"
+        <div className="space-y-2">
+          {proximaEscala ? (
+            <Link
+              href={`/escala/${proximaEscala.escala_id}`}
+              className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
+                proximaEscala.confirmado
+                  ? 'border-green-300 bg-green-50 text-green-900 hover:bg-green-100'
+                  : 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
+              }`}
             >
-              <div className="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <Calendar className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                {tr('Gerenciar Escalas', 'Gestionar Escalas', 'Manage Schedules')}
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr('Crie e organize as escalas de músicos', 'Crea y organiza las escalas de músicos', 'Create and organize musician schedules')}
-              </p>
-              <span className="text-xs text-purple-700 font-semibold bg-purple-100 px-3 py-1 rounded-full inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" />
-                {tr('Disponível', 'Disponible', 'Available')}
-              </span>
-            </button>
-          )}
-
-          {permissoes.isSuperAdmin && (
-            <button
-              onClick={() => router.push('/admin/oikos-leads')}
-              className="bg-white rounded-xl p-6 shadow-sm border-2 border-slate-900 hover:shadow-lg transition-all text-left group"
-            >
-              <div className="w-12 h-12 bg-slate-900 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <MessageSquareText className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                {tr('Leads OIKOS', 'Leads OIKOS', 'OIKOS Leads')}
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr(
-                  'Acompanhe interessados na landing comercial',
-                  'Acompaña interesados de la landing comercial',
-                  'Track interested contacts from the sales landing page'
-                )}
-              </p>
-              <span className="text-xs text-slate-800 font-semibold bg-slate-100 px-3 py-1 rounded-full inline-flex items-center gap-1">
-                <Star className="w-3 h-3" />
-                Super Admin
-              </span>
-            </button>
-          )}
-
-          {permissoes.podeGerenciarCanticos && (
-          <Link href="/canticos" className="block">
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer h-full">
-              <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-                <Music className="w-6 h-6 text-slate-600" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">{tr('Músicas', 'Música', 'Music')}</h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr('Gerencie letras e cifras', 'Gestiona letras y cifras', 'Manage lyrics and chords')}
-              </p>
-              <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full">
-                {tr('Acessar', 'Acceder', 'Access')}
-              </span>
-            </div>
-          </Link>
-          )}
-
-          {permissoes.podeGerenciarCultos && (
-          <Link href="/cultos" className="block">
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer h-full">
-              <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-                <CalendarDays className="w-6 h-6 text-slate-600" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">{tr('Boletins', 'Boletines', 'Bulletins')}</h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr('Organize liturgias e o boletim do dia', 'Organiza liturgias y el boletín del día', 'Organize liturgies and the daily bulletin')}
-              </p>
-              <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full">
-                {tr('Acessar', 'Acceder', 'Access')}
-              </span>
-            </div>
-          </Link>
-          )}
-
-          <Link href="/dashboard" className="block">
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer h-full">
-              <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-                <BarChart3 className="w-6 h-6 text-slate-600" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                {tr('Estatísticas', 'Estadísticas', 'Statistics')}
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr('Músicas mais cantadas, por mês, por posição', 'Música más cantada, por mes, por posición', 'Most-played songs by month and position')}
-              </p>
-              <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full">
-                {tr('Acessar', 'Acceder', 'Access')}
-              </span>
-            </div>
-          </Link>
-
-          <Link href="/recursos" className="block">
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer h-full">
-              <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-                <Library className="w-6 h-6 text-slate-600" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                {tr('Recursos', 'Recursos', 'Resources')}
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr('Cultos, EBD e estudos em video', 'Cultos, EBD y estudios en video', 'Services, Sunday school, and studies on video')}
-              </p>
-              <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full">
-                {tr('Acessar', 'Acceder', 'Access')}
-              </span>
-            </div>
-          </Link>
-
-          <Link href="/eventos" className="block">
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer h-full">
-              <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-                <CalendarDays className="w-6 h-6 text-slate-600" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                {tr('Eventos', 'Eventos', 'Events')}
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr('Conferências, encontros e datas especiais', 'Conferencias, encuentros y fechas especiales', 'Conferences, gatherings and special dates')}
-              </p>
-              <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full">
-                {tr('Acessar', 'Acceder', 'Access')}
-              </span>
-            </div>
-          </Link>
-
-          {podeGerenciarIgreja && !permissoes.isSuperAdmin && (
-            <Link href="/admin/igrejas" className="block">
-              <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer h-full">
-                <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-                  <Settings className="w-6 h-6 text-slate-600" />
-                </div>
-                <h3 className="text-lg font-bold text-slate-900 mb-2">{tr('Dados da igreja', 'Datos de la iglesia', 'Church details')}</h3>
-                <p className="text-slate-600 text-sm mb-4">
-                  {tr('Logo, endereço, cultos, redes sociais e liturgia padrão', 'Logo, dirección, cultos, redes sociales y liturgia estándar', 'Logo, address, services, social media and default liturgy')}
-                </p>
-                <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full">
-                  {tr('Configurar', 'Configurar', 'Configure')}
+              {proximaEscala.confirmado ? <CheckCircle2 className="h-5 w-5 shrink-0" /> : <AlertCircle className="h-5 w-5 shrink-0" />}
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold">
+                  {proximaEscala.confirmado
+                    ? tr('Você está escalado', 'Estás asignado', 'You are scheduled')
+                    : tr('Confirme sua presença na escala', 'Confirma tu asistencia', 'Confirm your attendance')}
                 </span>
-              </div>
+                {' · '}
+                {new Date(proximaEscala.data + 'T00:00:00').toLocaleDateString(intlLocale, { weekday: 'short', day: '2-digit', month: 'short' })}
+                {' '}
+                {proximaEscala.hora_inicio?.slice(0, 5)}
+                {' · '}
+                {getTipoCultoLabel(proximaEscala.tipo_culto)}
+                {' · '}
+                {proximaEscala.funcao}
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0" />
             </Link>
-          )}
+          ) : null}
 
-          {veTesouraria && (
-            <Link href="/financas" className="block">
-              <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer h-full">
-                <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-                  <Wallet className="w-6 h-6 text-slate-600" />
-                </div>
-                <h3 className="text-lg font-bold text-slate-900 mb-2">{tr('Tesouraria', 'Tesorería', 'Treasury')}</h3>
-                <p className="text-slate-600 text-sm mb-4">
-                  {tr('Dízimos, ofertas, despesas, balancetes e relatório da IPB', 'Diezmos, ofrendas, gastos, balances e informe de la IPB', 'Tithes, offerings, expenses, statements and IPB report')}
-                </p>
-                <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full">
-                  {tr('Acessar', 'Acceder', 'Access')}
-                </span>
-              </div>
-            </Link>
-          )}
-
-          <Link href="/ajuda" className="block">
-            <div className="bg-white rounded-xl p-6 shadow-sm border border-slate-200 hover:shadow-md transition-shadow cursor-pointer h-full">
-              <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center mb-4">
-                <HelpCircle className="w-6 h-6 text-slate-600" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">{tr('Ajuda', 'Ayuda', 'Help')}</h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr('Passo a passo de cada parte do sistema', 'Paso a paso de cada parte del sistema', 'Step-by-step guide to every part of the system')}
-              </p>
-              <span className="text-xs text-emerald-700 font-semibold bg-emerald-50 px-3 py-1 rounded-full">
-                {tr('Abrir', 'Abrir', 'Open')}
-              </span>
-            </div>
-          </Link>
-
-          {permissoes.isSuperAdmin && (
-            <button
-              onClick={() => router.push('/admin/igrejas')}
-              className="bg-white rounded-xl p-6 shadow-sm border-2 border-amber-500 hover:shadow-lg transition-all text-left group"
-            >
-              <div className="w-12 h-12 bg-amber-500 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-                <Globe className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
-                {tr('Igrejas', 'Iglesias', 'Churches')}
-              </h3>
-              <p className="text-slate-600 text-sm mb-4">
-                {tr(
-                  'Base inicial para gestão multi-igreja e expansão geográfica',
-                  'Base inicial para gestión multiiglesia y expansión geográfica',
-                  'Initial foundation for multi-church management and geographic expansion'
-                )}
-              </p>
-              <span className="text-xs text-amber-800 font-semibold bg-amber-100 px-3 py-1 rounded-full inline-flex items-center gap-1">
-                <Star className="w-3 h-3" />
-                Super Admin
-              </span>
-            </button>
-          )}
+          {!boasVindas ? primeirosPassos : null}
+          <VersiculoDoDia locale={locale} variante="painel" />
+          {igrejaAtual?.id ? <PerfilRepertorioResumo igrejaId={igrejaAtual.id} /> : null}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

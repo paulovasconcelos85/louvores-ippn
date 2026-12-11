@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BookOpen, Check, Copy, MessageCircle } from 'lucide-react';
+import { BookOpen, Check, ChevronDown, Copy, MessageCircle } from 'lucide-react';
 import type { Locale } from '@/i18n/config';
 
 interface DadosVersiculo {
@@ -35,7 +35,7 @@ function textoCorrido(dados: DadosVersiculo) {
 
 interface VersiculoDoDiaProps {
   locale: Locale;
-  // boletim: estilo reformado do boletim público; painel: cartão do sistema.
+  // boletim: estilo reformado do boletim público; painel: linha recolhida do sistema.
   variante: 'boletim' | 'painel';
   // Repassa o texto formatado pro bloco pai, pra compor o compartilhamento do boletim inteiro.
   onTextoPronto?: (texto: string | null) => void;
@@ -119,40 +119,37 @@ export default function VersiculoDoDia({ locale, variante, onTextoPronto }: Vers
   }
 
   return (
-    <section className="mb-8 rounded-2xl border border-emerald-100 bg-white p-6 shadow-sm">
-      <div className="flex items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-emerald-700">
-          <BookOpen className="h-4 w-4" />
-          {textos.titulo}
-        </p>
-        <div className="flex items-center gap-1">
+    <details className="group rounded-xl border border-slate-200 bg-white">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm [&::-webkit-details-marker]:hidden">
+        <BookOpen className="h-4 w-4 shrink-0 text-emerald-700" />
+        <span className="shrink-0 font-semibold text-slate-900">{textos.titulo}</span>
+        <span className="min-w-0 flex-1 truncate text-slate-500">{referencia}</span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-slate-100 px-4 py-3">
+        <blockquote className="whitespace-pre-line font-serif text-base italic leading-relaxed text-slate-800">“{texto}”</blockquote>
+        <div className="mt-2 flex items-center gap-1">
           <button
             type="button"
             onClick={abrirWhatsApp}
-            title={textos.whatsapp}
-            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+            className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
           >
             <MessageCircle className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{textos.whatsapp}</span>
+            {textos.whatsapp}
           </button>
           <button
             type="button"
             onClick={copiar}
-            title={textos.copiar}
-            className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+            className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
           >
             {copiado ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            <span className="hidden sm:inline">{copiado ? textos.copiado : textos.copiar}</span>
+            {copiado ? textos.copiado : textos.copiar}
           </button>
         </div>
+        {dados.versao.copyright ? (
+          <p className="mt-2 whitespace-pre-line text-[11px] leading-snug text-slate-400">{dados.versao.copyright}</p>
+        ) : null}
       </div>
-      <blockquote className="mt-3 whitespace-pre-line font-serif text-lg italic leading-relaxed text-slate-800 sm:text-xl">
-        “{texto}”
-      </blockquote>
-      <p className="mt-2 text-sm font-semibold text-emerald-800">— {referencia}</p>
-      {dados.versao.copyright ? (
-        <p className="mt-3 whitespace-pre-line text-[11px] leading-snug text-slate-400">{dados.versao.copyright}</p>
-      ) : null}
-    </section>
+    </details>
   );
 }
