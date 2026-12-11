@@ -9,6 +9,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { CargoTipo, getCargoCor } from '@/lib/permissions';
 import { formatPhoneNumber, linkWhatsApp } from '@/lib/phone-mask';
 import { getStoredChurchId } from '@/lib/church-utils';
+import { excluirPessoa } from '@/lib/excluir-pessoa';
 import { buildAuthenticatedHeaders } from '@/lib/auth-headers';
 import { resolveApiErrorMessage } from '@/lib/api-feedback';
 import FamiliaView from '@/components/FamiliaView';
@@ -817,26 +818,21 @@ export default function PastorarMembrosPage() {
   const excluirMembro = async (membro: Membro) => {
     const confirmar = window.confirm(
       tr(
-        `Excluir o cadastro de ${membro.nome}? Esta ação não pode ser desfeita.`,
-        `¿Eliminar el registro de ${membro.nome}? Esta acción no se puede deshacer.`,
-        `Delete ${membro.nome}'s registration? This cannot be undone.`
+        `Excluir o cadastro de ${membro.nome}? O acesso ao sistema, se houver, também sai. Esta ação não pode ser desfeita.`,
+        `¿Eliminar el registro de ${membro.nome}? El acceso al sistema, si existe, también se elimina. Esta acción no se puede deshacer.`,
+        `Delete ${membro.nome}'s registration? Any system access is removed too. This cannot be undone.`
       )
     );
     if (!confirmar) return;
 
-    const igrejaId = getStoredChurchId();
-    const params = new URLSearchParams();
-    if (igrejaId) params.set('igreja_id', igrejaId);
+    const resultado = await excluirPessoa(membro.id, locale);
 
-    const res = await fetch(`/api/pessoas/${membro.id}?${params}`, { method: 'DELETE' });
-    const payload = await res.json();
-
-    if (!res.ok) {
-      setMensagem(payload?.message || tr('Erro ao excluir cadastro.', 'Error al eliminar el registro.', 'Error deleting record.'));
+    if (!resultado.success) {
+      if (!resultado.cancelado) setMensagem(resultado.error);
       return;
     }
 
-    setMensagem(payload?.message || tr('Cadastro excluído.', 'Registro eliminado.', 'Record deleted.'));
+    setMensagem(resultado.message);
     setMembros(prev => {
       const atualizados = prev.filter(m => m.id !== membro.id);
       membrosCache.membros = atualizados;

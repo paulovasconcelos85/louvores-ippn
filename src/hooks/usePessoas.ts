@@ -5,6 +5,7 @@ import { CargoTipo } from '@/lib/permissions';
 import { getStoredChurchId } from '@/lib/church-utils';
 import { buildAuthenticatedHeaders } from '@/lib/auth-headers';
 import { useLocale } from '@/i18n/provider';
+import { excluirPessoa } from '@/lib/excluir-pessoa';
 import { resolveApiErrorMessage, resolveApiSuccessMessage } from '@/lib/api-feedback';
 
 export interface Pessoa {
@@ -155,32 +156,10 @@ export function usePessoas() {
   const deletarPessoa = useCallback(async (id: string) => {
     setLoading(true);
     setError(null);
-
-    try {
-      const params = new URLSearchParams();
-      appendChurchId(params);
-
-      const response = await fetch(`/api/pessoas/${id}?${params.toString()}`, {
-        method: 'DELETE',
-        headers: await buildAuthenticatedHeaders(),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(resolveApiErrorMessage(locale, data, 'Erro ao deletar pessoa'));
-      }
-
-      return {
-        success: true,
-        message: resolveApiSuccessMessage(locale, data, data.message),
-      };
-    } catch (err: any) {
-      setError(err.message);
-      return { success: false, error: err.message };
-    } finally {
-      setLoading(false);
-    }
+    const resultado = await excluirPessoa(id, locale);
+    if (!resultado.success && !resultado.cancelado) setError(resultado.error);
+    setLoading(false);
+    return resultado;
   }, [locale]);
 
   const enviarConvite = useCallback(async (dados: {

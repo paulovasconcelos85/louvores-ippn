@@ -3,6 +3,7 @@ import { NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getUserPermissionContext } from '@/lib/server-church';
 import { apiError, apiSuccess } from '@/lib/api-response';
+import { isSuperAdmin } from '@/lib/permissions';
 import {
   carregarContatos,
   contatosSchema,
@@ -504,7 +505,7 @@ export async function DELETE(
     // Verificar se pessoa existe
     const { data: pessoa } = await supabaseAdmin
       .from('pessoas')
-      .select('id, nome, usuario_id, is_teste')
+      .select('id, nome, email, usuario_id, is_teste')
       .eq('id', id)
       .single();
 
@@ -524,6 +525,15 @@ export async function DELETE(
       return apiError('PERSON_NOT_FOUND', 404, 'Pessoa não encontrada');
     }
 
+    if (permissionContext.acesso?.pessoa_id === id || pessoa.usuario_id === permissionContext.user.id) {
+      return apiError('PERSON_DELETE_SELF_FORBIDDEN', 400, 'Você não pode excluir o seu próprio cadastro.');
+    }
+
+    if (isSuperAdmin(pessoa.email) || (vinculos || []).some((v) => v.cargo === 'superadmin')) {
+      return apiError('PERSON_DELETE_SUPERADMIN_FORBIDDEN', 403, 'Não é possível excluir um superadmin.');
+    }
+
+    const ehSuperAdmin = isSuperAdmin(permissionContext.user.email, permissionContext.cargo as any);
     const temAcesso = await pessoaTemAcesso(id, pessoa.usuario_id);
 
     if (igrejaId && (vinculos?.length || 0) > 1) {
@@ -535,12 +545,9 @@ export async function DELETE(
 
       if (deleteVinculoError) throw deleteVinculoError;
 
-      if (pessoa.usuario_id) {
-        const { data: acessoExistente } = await supabaseAdmin
-          .from('usuarios_acesso')
-          .select('id, igreja_id')
-          .eq('auth_user_id', pessoa.usuario_id)
-          .maybeSingle();
+      // Quem nunca entrou tem acesso só por pessoa_id, sem usuario_id.
+      if (temAcesso) {
+        const acessoExistente = await buscarUsuarioAcessoRelacionado(id, pessoa.usuario_id);
 
         if (acessoExistente?.id) {
           await supabaseAdmin
@@ -576,37 +583,80 @@ export async function DELETE(
       );
     }
 
-    // Não permitir deletar se tem acesso (precisa desativar primeiro)
-    if (temAcesso) {
+    // O acesso é criado sozinho para quem tem e-mail; só o superadmin o apaga.
+    if (temAcesso && !ehSuperAdmin) {
       return apiError(
         'PERSON_DELETE_ACCESS_FORBIDDEN',
-        400,
-        'Não é possível deletar pessoa com acesso ao sistema. Desative-a primeiro.'
+        403,
+        'Só o superadmin pode excluir uma pessoa com acesso ao sistema.'
       );
     }
 
-    // Verificar se está em escalas
-    const { count: countEscalas } = await supabaseAdmin
-      .from('escalas_funcoes')
-      .select('id', { count: 'exact', head: true })
-      .eq('pessoa_id', id);
+    const [escalas, lancamentos, notas] = await Promise.all([
+      supabaseAdmin.from('escalas_funcoes').select('id', { count: 'exact', head: true }).eq('pessoa_id', id),
+      supabaseAdmin.from('fin_lancamentos').select('id', { count: 'exact', head: true }).eq('pessoa_id', id),
+      supabaseAdmin.from('notas_pastorais').select('id', { count: 'exact', head: true }).eq('autor_id', id),
+    ]);
 
-    if (countEscalas && countEscalas > 0) {
+    const erroHistorico = escalas.error || lancamentos.error || notas.error;
+    if (erroHistorico) throw erroHistorico;
+
+    // Notas pastorais não podem ficar sem autor (o banco recusa).
+    if (notas.count) {
+      return apiError(
+        'PERSON_WROTE_NOTES',
+        409,
+        `${pessoa.nome} escreveu ${notas.count} nota(s) pastoral(is) e não pode ser excluído(a). Desative o cadastro.`,
+        { nome: pessoa.nome, notas: notas.count }
+      );
+    }
+
+    if (escalas.count && !ehSuperAdmin) {
       return apiError(
         'PERSON_IN_ESCALAS',
         400,
-        `${pessoa.nome} está em ${countEscalas} escala(s). Remova das escalas primeiro ou desative a pessoa.`,
-        { nome: pessoa.nome, count_escalas: countEscalas }
+        `${pessoa.nome} está em ${escalas.count} escala(s). Remova das escalas primeiro ou desative a pessoa.`,
+        { nome: pessoa.nome, count_escalas: escalas.count }
       );
     }
 
-    // Deletar
+    if ((escalas.count || lancamentos.count) && request.nextUrl.searchParams.get('forcar') !== '1') {
+      return apiError(
+        'PERSON_HAS_HISTORY',
+        409,
+        `${pessoa.nome} está em ${escalas.count || 0} escala(s) e ${lancamentos.count || 0} lançamento(s) da tesouraria. Eles continuam, mas sem o nome. Excluir mesmo assim?`,
+        { nome: pessoa.nome, escalas: escalas.count || 0, lancamentos: lancamentos.count || 0 }
+      );
+    }
+
+    // Deletar (o acesso ligado à pessoa sai junto, em cascata)
     const { error } = await supabaseAdmin
       .from('pessoas')
       .delete()
       .eq('id', id);
 
     if (error) throw error;
+
+    // Acesso antigo, sem pessoa vinculada: se ficasse, recriaria o cadastro no
+    // próximo login.
+    if (temAcesso) {
+      if (pessoa.usuario_id) {
+        const { error: acessoError } = await supabaseAdmin
+          .from('usuarios_acesso')
+          .delete()
+          .is('pessoa_id', null)
+          .eq('auth_user_id', pessoa.usuario_id);
+        if (acessoError) throw acessoError;
+      }
+      if (pessoa.email) {
+        const { error: acessoError } = await supabaseAdmin
+          .from('usuarios_acesso')
+          .delete()
+          .is('pessoa_id', null)
+          .eq('email', pessoa.email.trim().toLowerCase());
+        if (acessoError) throw acessoError;
+      }
+    }
 
     return apiSuccess(
       {},

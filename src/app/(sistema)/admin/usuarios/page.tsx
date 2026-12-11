@@ -308,17 +308,20 @@ export default function GerenciarPessoas() {
   };
 
   const removerPessoa = async (id: string, nome: string, temAcesso: boolean) => {
-    if (temAcesso) {
-      setMensagem(`❌ ${tr('Não é possível remover pessoa com acesso ao sistema. Desative-a primeiro.', 'No es posible eliminar una persona con acceso al sistema. Desactívala primero.', 'You cannot remove a person with system access. Deactivate them first.')}`);
-      return;
-    }
-    if (!confirm(tr(`Tem certeza que deseja REMOVER ${nome}?`, `¿Seguro que deseas ELIMINAR a ${nome}?`, `Are you sure you want to REMOVE ${nome}?`))) return;
+    const aviso = temAcesso
+      ? tr(
+          `Excluir ${nome}?\n\nO cadastro E o acesso ao sistema serão apagados, em Usuários e em Pastorear Membros. Não dá para desfazer.`,
+          `¿Eliminar a ${nome}?\n\nSe borrarán el registro Y el acceso al sistema, en Usuarios y en Pastorear Miembros. No se puede deshacer.`,
+          `Delete ${nome}?\n\nBoth the record AND the system access will be erased, in Users and in Member Care. This cannot be undone.`
+        )
+      : tr(`Tem certeza que deseja REMOVER ${nome}?`, `¿Seguro que deseas ELIMINAR a ${nome}?`, `Are you sure you want to REMOVE ${nome}?`);
+    if (!confirm(aviso)) return;
     try {
       const resultado = await deletarPessoa(id);
       if (resultado.success) {
-        setMensagem(`🗑️ ${tr('Pessoa removida com sucesso.', 'Persona eliminada con éxito.', 'Person removed successfully.')}`);
+        setMensagem(`🗑️ ${resultado.message}`);
         listarPessoas();
-      } else {
+      } else if (!resultado.cancelado) {
         setMensagem(`❌ ${resultado.error}`);
       }
     } catch (error: any) {
@@ -847,9 +850,11 @@ export default function GerenciarPessoas() {
                               </button>
                               <button 
                                 onClick={() => removerPessoa(pessoa.id, pessoa.nome, pessoa.tem_acesso)} 
-                                disabled={pessoa.tem_acesso}
+                                disabled={pessoa.tem_acesso && !permissoes.isSuperAdmin}
                                 className="p-2 hover:bg-red-50 text-red-600 rounded-lg transition-colors disabled:opacity-20"
-                                title={tr('Remover', 'Eliminar', 'Remove')}
+                                title={pessoa.tem_acesso && !permissoes.isSuperAdmin
+                                  ? tr('Só o superadmin exclui quem tem acesso', 'Solo el superadmin elimina a quien tiene acceso', 'Only the super admin can delete someone with access')
+                                  : tr('Excluir', 'Eliminar', 'Delete')}
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>

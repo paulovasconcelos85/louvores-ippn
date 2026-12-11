@@ -57,9 +57,29 @@ const ERROR_MESSAGES: Record<string, TranslationEntry> = {
     en: 'You cannot change the email of a person with system access.',
   },
   PERSON_DELETE_ACCESS_FORBIDDEN: {
-    pt: 'Não é possível remover uma pessoa com acesso ao sistema. Desative-a primeiro.',
-    es: 'No es posible eliminar a una persona con acceso al sistema. Desactívala primero.',
-    en: 'You cannot remove a person with system access. Disable them first.',
+    pt: 'Só o superadmin pode excluir uma pessoa com acesso ao sistema.',
+    es: 'Solo el superadmin puede eliminar a una persona con acceso al sistema.',
+    en: 'Only the super admin can delete a person with system access.',
+  },
+  PERSON_DELETE_SELF_FORBIDDEN: {
+    pt: 'Você não pode excluir o seu próprio cadastro.',
+    es: 'No puedes eliminar tu propio registro.',
+    en: 'You cannot delete your own record.',
+  },
+  PERSON_DELETE_SUPERADMIN_FORBIDDEN: {
+    pt: 'Não é possível excluir um superadmin.',
+    es: 'No es posible eliminar a un superadmin.',
+    en: 'A super admin cannot be deleted.',
+  },
+  PERSON_WROTE_NOTES: {
+    pt: '{nome} escreveu {notas} nota(s) pastoral(is) e não pode ser excluído(a). Desative o cadastro.',
+    es: '{nome} escribió {notas} nota(s) pastoral(es) y no puede eliminarse. Desactiva el registro.',
+    en: '{nome} wrote {notas} pastoral note(s) and cannot be deleted. Deactivate the record instead.',
+  },
+  PERSON_HAS_HISTORY: {
+    pt: '{nome} está em {escalas} escala(s) e {lancamentos} lançamento(s) da tesouraria. Eles continuam, mas sem o nome. Excluir mesmo assim?',
+    es: '{nome} está en {escalas} escala(s) y {lancamentos} registro(s) de tesorería. Se conservan, pero sin el nombre. ¿Eliminar de todos modos?',
+    en: '{nome} is in {escalas} schedule(s) and {lancamentos} treasury entry(ies). They will be kept without the name. Delete anyway?',
   },
   PERSON_IN_ESCALAS: {
     pt: 'Esta pessoa está vinculada a escalas e precisa ser removida delas primeiro.',

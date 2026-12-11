@@ -9,6 +9,7 @@ import { formatPhoneNumber, unformatPhoneNumber, linkWhatsApp } from '@/lib/phon
 import { supabase } from '@/lib/supabase';
 import { resolvePessoaIdForCurrentUser } from '@/lib/client-current-person';
 import { getStoredChurchId } from '@/lib/church-utils';
+import { excluirPessoa } from '@/lib/excluir-pessoa';
 import { buildAuthenticatedHeaders } from '@/lib/auth-headers';
 import { resolveApiErrorMessage, resolveApiSuccessMessage } from '@/lib/api-feedback';
 import RelacionamentosCard from '@/components/RelacionamentosCard';
@@ -788,6 +789,7 @@ export default function MembroDetalhe({
         )
       );
       setModoEdicao(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       carregarMembro();
       onAtualizado?.();
     } catch (error: any) {
@@ -804,22 +806,16 @@ export default function MembroDetalhe({
 
   const deletarMembro = async () => {
     try {
-      const igrejaId = getStoredChurchId();
-      const response = await fetch(
-        `/api/pessoas/${membroId}?igreja_id=${igrejaId}`,
-        { method: 'DELETE', headers: await buildAuthenticatedHeaders() }
-      );
-      const payload = await response.json();
+      const resultado = await excluirPessoa(membroId, locale);
 
-      if (!response.ok) {
-        const msgErro = resolveApiErrorMessage(locale, payload, tr('Erro ao excluir', 'Error al eliminar', 'Error deleting'));
+      if (!resultado.success) {
         setConfirmandoDelete(false);
-        setErroDelete(msgErro);
+        if (!resultado.cancelado) setErroDelete(resultado.error);
         return;
       }
 
       // A API pode apenas desvincular da igreja sem excluir o cadastro
-      if (payload.messageCode === 'PERSON_REMOVED_FROM_CHURCH') {
+      if (resultado.messageCode === 'PERSON_REMOVED_FROM_CHURCH') {
         setConfirmandoDelete(false);
         setErroDelete(tr(
           'Este cadastro existe em mais de uma igreja — foi apenas desvinculado desta congregação, não excluído do sistema.',
@@ -831,7 +827,7 @@ export default function MembroDetalhe({
       }
 
       onAtualizado?.();
-      router.back();
+      voltar();
     } catch (error: any) {
       setConfirmandoDelete(false);
       setErroDelete(error.message || tr('Erro ao excluir membro', 'Error al eliminar', 'Error deleting member'));
@@ -1062,7 +1058,7 @@ export default function MembroDetalhe({
   // ──────────────────────────────────────────────────────────────────────────
   return (
     <div className={embutido ? '' : 'min-h-screen bg-slate-50'}>
-      <main className={embutido ? '' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8'}>
+      <main className={`${embutido ? '' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8'} ${modoEdicao ? 'pb-32' : ''}`}>
 
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
@@ -1133,7 +1129,7 @@ export default function MembroDetalhe({
                 </>
               )}
               <button
-                onClick={() => setModoEdicao(true)}
+                onClick={() => { setMensagem(''); setModoEdicao(true); }}
                 disabled={!dadosAtuais}
                 className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50"
               >
@@ -1164,7 +1160,7 @@ export default function MembroDetalhe({
         )}
 
         {/* Mensagem */}
-        {mensagem && (
+        {mensagem && !modoEdicao && (
           <div className={`mb-6 p-4 rounded-lg ${mensagem.includes('sucesso') ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
             <div className="flex items-center justify-between">
               <span className="text-sm">{mensagem}</span>
@@ -1175,7 +1171,7 @@ export default function MembroDetalhe({
 
         <div className="grid lg:grid-cols-3 gap-6">
           {/* ── Coluna Principal ── */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className={`${modoEdicao ? 'lg:col-span-3' : 'lg:col-span-2'} space-y-6`}>
 
             {/* Ações Rápidas */}
             {!modoEdicao && (
@@ -1238,7 +1234,7 @@ export default function MembroDetalhe({
 
             {/* ══ MODO EDIÇÃO ══ */}
             {modoEdicao ? (
-              <form onSubmit={salvarAlteracoes} className="space-y-6">
+              <form id="form-membro" onSubmit={salvarAlteracoes} className="space-y-6">
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                   <p className="text-xs text-blue-800">
                     <strong>ℹ️ {tr('Nota:', 'Nota:', 'Note:')}</strong>{' '}
@@ -1645,24 +1641,6 @@ export default function MembroDetalhe({
                     <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={4} className={inputCls} placeholder={tr('Informações importantes sobre o membro...', 'Información importante sobre el miembro...', 'Important information about the member...')} />
                   </div>
                 </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="submit"
-                    disabled={salvando}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 font-medium"
-                  >
-                    <Save className="w-4 h-4" />
-                    {salvando ? tr('Salvando...', 'Guardando...', 'Saving...') : tr('Salvar Alterações', 'Guardar Cambios', 'Save Changes')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setModoEdicao(false); carregarMembro(); }}
-                    className="px-6 py-2.5 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium"
-                  >
-                    {tr('Cancelar', 'Cancelar', 'Cancel')}
-                  </button>
-                </div>
               </form>
 
             ) : (
@@ -1848,6 +1826,7 @@ export default function MembroDetalhe({
             )}
 
             {/* Timeline de Notas */}
+            {!modoEdicao && (
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-semibold text-slate-900 flex items-center gap-2">
@@ -1891,9 +1870,11 @@ export default function MembroDetalhe({
                 </div>
               )}
             </div>
+            )}
           </div>
 
           {/* ── Sidebar ── */}
+          {!modoEdicao && (
           <div className="space-y-6">
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
               <h3 className="font-semibold text-slate-900 mb-4">{tr('Status', 'Estado', 'Status')}</h3>
@@ -2029,7 +2010,8 @@ export default function MembroDetalhe({
                   <div className="space-y-2">
                     <p className="text-sm text-red-700 font-medium text-center">
                       {tr('Confirmar exclusão de', 'Confirmar eliminación de', 'Confirm deletion of')}{' '}
-                      <strong>{membro.nome}</strong>?
+                      <strong>{membro.nome}</strong>?{' '}
+                      {tr('O acesso ao sistema, se houver, também sai.', 'El acceso al sistema, si existe, también se elimina.', 'Any system access is removed too.')}
                     </p>
                     <div className="flex gap-2">
                       <button
@@ -2067,8 +2049,44 @@ export default function MembroDetalhe({
               pessoasConhecidas={pessoasConhecidas}
             />
           </div>
+          )}
         </div>
       </main>
+
+      {/* Salvar sempre à vista durante a edição (acima do seletor de idioma, z-70) */}
+      {modoEdicao && (
+        <div className="fixed bottom-0 inset-x-0 z-[75] bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.12)]">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {mensagem && (
+              <p role="alert" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                {mensagem}
+              </p>
+            )}
+            <div className="flex items-center gap-3">
+              <p className="hidden sm:block flex-1 min-w-0 truncate text-sm text-slate-600">
+                {tr('Editando', 'Editando', 'Editing')} <strong className="text-slate-900">{membro.nome}</strong>
+              </p>
+              <button
+                type="button"
+                disabled={salvando}
+                onClick={() => { setMensagem(''); setModoEdicao(false); carregarMembro(); }}
+                className="px-5 py-3 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium disabled:opacity-50"
+              >
+                {tr('Cancelar', 'Cancelar', 'Cancel')}
+              </button>
+              <button
+                type="submit"
+                form="form-membro"
+                disabled={salvando}
+                className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 font-semibold shadow-sm"
+              >
+                <Save className="w-5 h-5" />
+                {salvando ? tr('Salvando...', 'Guardando...', 'Saving...') : tr('Salvar', 'Guardar', 'Save')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Nova Nota */}
       {modalNotaAberto && (
