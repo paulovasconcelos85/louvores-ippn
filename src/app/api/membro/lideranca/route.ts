@@ -52,6 +52,7 @@ export async function GET(request: NextRequest) {
     const { data: pessoas, error } = await supabase
       .from('pessoas')
       .select('nome, apelido, cargo, telefone, email, foto_url, pessoas_igrejas!inner(igreja_id, ativo)')
+      .eq('is_teste', false)
       .eq('pessoas_igrejas.igreja_id', igrejaId)
       .eq('pessoas_igrejas.ativo', true)
       .eq('ativo', true)

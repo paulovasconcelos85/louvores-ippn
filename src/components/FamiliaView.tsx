@@ -114,7 +114,11 @@ export default function FamiliaView({ podeEditar = false }: FamiliaViewProps) {
       const pessoasMap = new Map(todasPessoas.map((pessoa) => [pessoa.id, pessoa]));
 
       // Relacionamentos só das pessoas desta igreja
-      const relacionamentos = await buscarRelacionamentosDasPessoas(todasPessoas.map((pessoa) => pessoa.id));
+      // e entre elas: um vínculo com quem não está na lista (cadastro de teste
+      // oculto, inativo) não forma família nem torna ninguém dependente.
+      const relacionamentos = (
+        await buscarRelacionamentosDasPessoas(todasPessoas.map((pessoa) => pessoa.id))
+      ).filter((r) => pessoasMap.has(r.pessoa_relacionada_id));
 
       // Monta mapa de relacionamentos: pessoa_id → lista de relacionados
       const mapaRel = new Map<string, MembroComRelacao[]>();

@@ -1051,6 +1051,7 @@ async function buildAniversariantesSection(
     const { data: pessoasRaw, error } = await supabaseAdmin
       .from('pessoas')
       .select('id, nome, apelido, data_nascimento, data_casamento, conjuge_nome, pessoas_igrejas!inner(igreja_id, ativo, status_membro)')
+      .eq('is_teste', false)
       .eq('pessoas_igrejas.igreja_id', igrejaId)
       .eq('pessoas_igrejas.ativo', true)
       .in('pessoas_igrejas.status_membro', ['ativo', 'congregado']);

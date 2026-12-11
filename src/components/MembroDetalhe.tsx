@@ -1873,7 +1873,7 @@ export default function MembroDetalhe({
                 </label>
                 {isTeste && (
                   <p className="text-xs text-red-600">
-                    {tr('Não contabiliza em totais e relatórios.', 'No se contabiliza en totales.', 'Not counted in totals.')}
+                    {tr('Só você vê este cadastro. Não conta em totais nem relatórios.', 'Solo usted ve este registro. No cuenta en totales ni informes.', 'Only you can see this record. Not counted in totals or reports.')}
                   </p>
                 )}
 

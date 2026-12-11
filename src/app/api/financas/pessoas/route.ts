@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
       .eq('igreja_id', ctx.igrejaId)
       .order('nome', { referencedTable: 'pessoas' })
       .limit(20);
+    if (!ctx.podeVerTestes) query = query.eq('pessoas.is_teste', false);
     if (busca) query = query.ilike('pessoas.nome', `%${busca}%`);
 
     const { data, error } = await query;

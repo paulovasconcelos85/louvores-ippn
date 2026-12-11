@@ -47,11 +47,11 @@ export async function POST(
 
     const { data: pessoa, error: pessoaError } = await supabaseAdmin
       .from('pessoas')
-      .select('id, nome, cargo, email, telefone, ativo, usuario_id')
+      .select('id, nome, cargo, email, telefone, ativo, usuario_id, is_teste')
       .eq('id', id)
       .single();
 
-    if (pessoaError || !pessoa) {
+    if (pessoaError || !pessoa || (pessoa.is_teste && !permissionContext.podeVerTestes)) {
       return apiError('PERSON_NOT_FOUND', 404, 'Pessoa não encontrada.');
     }
 

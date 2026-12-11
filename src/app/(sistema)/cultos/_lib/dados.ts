@@ -186,6 +186,7 @@ export async function buscarPastorPadrao(igrejaId: string): Promise<string | nul
           .from('pessoas')
           .select('id, nome')
           .in('id', pessoaIds)
+          .eq('is_teste', false)
           .order('nome', { ascending: true })
           .limit(1);
 

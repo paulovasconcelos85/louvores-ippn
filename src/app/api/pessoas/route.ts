@@ -154,6 +154,10 @@ export async function GET(request: NextRequest) {
       query = query.or(`nome.ilike.%${busca}%,email.ilike.%${busca}%`);
     }
 
+    if (!permissionContext.podeVerTestes) {
+      query = query.eq('is_teste', false);
+    }
+
     const { data, error } = await query;
 
     if (error) throw error;
@@ -226,10 +230,16 @@ export async function GET(request: NextRequest) {
       const idsFaltantes = pessoaIdsVindosDeAcesso.filter((id) => !idsConhecidos.has(id));
 
       if (idsFaltantes.length > 0) {
-        const { data: pessoasAcessoData, error: pessoasAcessoError } = await supabaseAdmin
+        let pessoasAcessoQuery = supabaseAdmin
           .from('pessoas')
           .select(PESSOA_SELECT)
           .in('id', idsFaltantes);
+
+        if (!permissionContext.podeVerTestes) {
+          pessoasAcessoQuery = pessoasAcessoQuery.eq('is_teste', false);
+        }
+
+        const { data: pessoasAcessoData, error: pessoasAcessoError } = await pessoasAcessoQuery;
 
         if (pessoasAcessoError) throw pessoasAcessoError;
 
@@ -302,6 +312,7 @@ export async function POST(request: NextRequest) {
     } = body;
     delete restoDados.tem_acesso;
     delete restoDados.igreja_id;
+    if (!permissionContext.podeVerTestes) delete restoDados.is_teste;
     const igrejaId = permissionContext.igrejaId;
 
     // Validações

@@ -139,7 +139,7 @@ export async function GET(
 
     if (error && error.code !== 'PGRST116') throw error;
 
-    if (!pessoa) {
+    if (!pessoa || (pessoa.is_teste && !permissionContext.podeVerTestes)) {
       return apiError('PERSON_NOT_FOUND', 404, 'Pessoa não encontrada');
     }
 
@@ -147,11 +147,17 @@ export async function GET(
 
     let outrasPessoasMesmoTelefone: string[] = [];
     if (pessoa.telefone) {
-      const { data: outrasComMesmoTelefone, error: telefoneDuplicadoError } = await supabaseAdmin
+      let mesmoTelefoneQuery = supabaseAdmin
         .from('pessoas')
         .select('nome')
         .eq('telefone', pessoa.telefone)
         .neq('id', pessoa.id);
+
+      if (!permissionContext.podeVerTestes) {
+        mesmoTelefoneQuery = mesmoTelefoneQuery.eq('is_teste', false);
+      }
+
+      const { data: outrasComMesmoTelefone, error: telefoneDuplicadoError } = await mesmoTelefoneQuery;
 
       if (telefoneDuplicadoError) throw telefoneDuplicadoError;
       outrasPessoasMesmoTelefone = (outrasComMesmoTelefone || []).map((p) => p.nome);
@@ -243,6 +249,7 @@ export async function PATCH(
     delete restoDados.igreja_id;
     delete restoDados.tags;
     delete restoDados.usuario_id;
+    if (!permissionContext.podeVerTestes) delete restoDados.is_teste;
 
     const alterandoCamposSensíveis =
       cargo !== undefined || email !== undefined || body.tem_acesso !== undefined;
@@ -262,11 +269,11 @@ export async function PATCH(
     // Verificar se pessoa existe
     const { data: pessoaExistente } = await supabaseAdmin
     .from('pessoas')
-    .select('id, nome, email, usuario_id, cargo, status_membro, ativo')
+    .select('id, nome, email, usuario_id, cargo, status_membro, ativo, is_teste')
     .eq('id', id)
     .single();
 
-    if (!pessoaExistente) {
+    if (!pessoaExistente || (pessoaExistente.is_teste && !permissionContext.podeVerTestes)) {
       return apiError('PERSON_NOT_FOUND', 404, 'Pessoa não encontrada');
     }
 
@@ -470,11 +477,11 @@ export async function DELETE(
     // Verificar se pessoa existe
     const { data: pessoa } = await supabaseAdmin
       .from('pessoas')
-      .select('id, nome, usuario_id')
+      .select('id, nome, usuario_id, is_teste')
       .eq('id', id)
       .single();
 
-    if (!pessoa) {
+    if (!pessoa || (pessoa.is_teste && !permissionContext.podeVerTestes)) {
       return apiError('PERSON_NOT_FOUND', 404, 'Pessoa não encontrada');
     }
 

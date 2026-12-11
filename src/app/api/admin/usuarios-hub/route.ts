@@ -249,6 +249,18 @@ export async function GET(request: NextRequest) {
       acessos = (acessosRaw || []) as UsuarioAcessoRow[];
     }
 
+    if (!permissionContext.podeVerTestes && acessos.length > 0) {
+      const { data: testes, error: testesError } = await supabaseAdmin
+        .from('pessoas')
+        .select('id')
+        .eq('is_teste', true);
+
+      if (testesError) throw testesError;
+
+      const idsTeste = new Set((testes || []).map((pessoa) => pessoa.id));
+      acessos = acessos.filter((acesso) => !acesso.pessoa_id || !idsTeste.has(acesso.pessoa_id));
+    }
+
     const churchesById = new Map<string, IgrejaBasica>(
       ((igrejas || []) as IgrejaBasica[]).map((igreja) => [igreja.id, igreja])
     );

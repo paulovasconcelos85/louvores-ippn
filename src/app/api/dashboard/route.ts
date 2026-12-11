@@ -268,6 +268,7 @@ export async function GET(request: Request) {
           `
         )
         .eq('pessoas_igrejas.igreja_id', igrejaId)
+        .eq('is_teste', false)
         .order('nome', { ascending: true }),
       supabaseAdmin
         .from('Louvores IPPN')

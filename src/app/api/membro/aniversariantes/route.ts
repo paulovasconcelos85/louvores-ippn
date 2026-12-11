@@ -87,6 +87,7 @@ export async function GET(request: NextRequest) {
     const { data: pessoas, error } = await supabase
       .from('pessoas')
       .select('nome, apelido, data_nascimento, pessoas_igrejas!inner(igreja_id, ativo, status_membro)')
+      .eq('is_teste', false)
       .eq('pessoas_igrejas.igreja_id', igrejaId)
       .eq('pessoas_igrejas.ativo', true)
       .in('pessoas_igrejas.status_membro', ['ativo', 'congregado']);

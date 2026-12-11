@@ -332,6 +332,8 @@ export async function getUserPermissionContext(
     cargo,
     tags,
     isSuperAdmin: ehSuperAdmin,
+    // Cadastros de teste (pessoas.is_teste) só existem para o superadmin.
+    podeVerTestes: isSuperAdmin(user.email, cargo as any),
     canManageUsers: podeGerenciarUsuariosComTags((cargo as any) || null, tags, user.email),
     canPastorMembers: podePastorearMembros((cargo as any) || null),
   };

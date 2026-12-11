@@ -127,13 +127,15 @@ const CURSOS_DISCIPULADO: Record<string, string> = {
 };
 
 // Cache em memória dos membros já carregados, para evitar recarregar a lista
-// toda vez que o usuário sai da tela e volta. É invalidado quando a igreja muda.
+// toda vez que o usuário sai da tela e volta. É invalidado quando a igreja ou o
+// usuário muda (o superadmin vê cadastros de teste; os demais, não).
 const membrosCache: {
   carregado: boolean;
   igrejaId: string | null;
+  usuarioId: string | null;
   membros: Membro[];
   igreja: IgrejaResumo | null;
-} = { carregado: false, igrejaId: null, membros: [], igreja: null };
+} = { carregado: false, igrejaId: null, usuarioId: null, membros: [], igreja: null };
 
 // ─── Avatar do membro ─────────────────────────────────────────────────────────
 function MembroAvatar({ nome, fotoUrl, size = 'md' }: { nome: string; fotoUrl: string | null; size?: 'sm' | 'md' }) {
@@ -231,6 +233,7 @@ export default function PastorarMembrosPage() {
       // Guarda no cache para não recarregar ao voltar para a tela
       membrosCache.carregado = true;
       membrosCache.igrejaId = igrejaId;
+      membrosCache.usuarioId = user?.id ?? null;
       membrosCache.membros = dados;
       membrosCache.igreja = igreja;
     } catch (error) {
@@ -245,13 +248,15 @@ export default function PastorarMembrosPage() {
     } finally {
       setLoading(false);
     }
-  }, [tr, locale]);
+  }, [tr, locale, user?.id]);
 
   useEffect(() => {
     if (!user || !podeAcessar) return;
     // Só recarrega se ainda não há cache ou se a igreja selecionada mudou.
     const igrejaId = getStoredChurchId();
-    if (membrosCache.carregado && membrosCache.igrejaId === igrejaId) return;
+    const mesmoUsuario = membrosCache.usuarioId === user.id;
+    if (membrosCache.carregado && membrosCache.igrejaId === igrejaId && mesmoUsuario) return;
+    if (!mesmoUsuario) setMembros([]);
     void carregarMembros();
   }, [user, podeAcessar, carregarMembros]);
 
@@ -449,7 +454,7 @@ export default function PastorarMembrosPage() {
   });
 
   const aniversariantesHoje = membros.filter(m =>
-    m.ativo && m.status_membro === 'ativo' && ehAniversarioHoje(m.data_nascimento)
+    !m.is_teste && m.ativo && m.status_membro === 'ativo' && ehAniversarioHoje(m.data_nascimento)
   );
 
   const membrosParaVotacao = membros
@@ -666,7 +671,8 @@ export default function PastorarMembrosPage() {
       const relacionamentosData = await buscarRelacionamentosDasPessoas(pessoas.map((p) => p.id));
 
       type RelacionamentoRow = { pessoa_id: string; pessoa_relacionada_id: string; tipo: TipoRelacionamentoFamiliar };
-      const relacionamentos = (relacionamentosData || []) as RelacionamentoRow[];
+      const relacionamentos = ((relacionamentosData || []) as RelacionamentoRow[])
+        .filter((r) => pessoasMap.has(r.pessoa_relacionada_id));
 
       const mapaRel = new Map<string, Membro[]>();
       relacionamentos.forEach((r) => {
@@ -1265,7 +1271,7 @@ export default function PastorarMembrosPage() {
                 ? tr('Famílias', 'Familias', 'Families')
                 : tr('Membros', 'Miembros', 'Members')}
               {visao !== 'familia' && (
-                <span className="ml-2 text-sm font-normal bg-white/20 px-3 py-1 rounded-full">{membrosFiltrados.length}</span>
+                <span className="ml-2 text-sm font-normal bg-white/20 px-3 py-1 rounded-full">{membrosFiltrados.filter(m => !m.is_teste).length}</span>
               )}
             </h3>
             <div className="flex items-center bg-white/20 rounded-lg p-1 gap-1">

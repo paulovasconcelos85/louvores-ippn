@@ -84,7 +84,7 @@ export async function contextoFinanceiro(request: Request, igrejaId: string | nu
     return { error: apiError('FORBIDDEN', 403, 'Sem acesso às finanças desta igreja.') };
   }
 
-  return { user: contexto.user, pessoaId, igrejaId, permissoes, supabaseAdmin };
+  return { user: contexto.user, pessoaId, igrejaId, permissoes, podeVerTestes: contexto.podeVerTestes, supabaseAdmin };
 }
 
 export async function garantirCategoriasPadrao(igrejaId: string) {
