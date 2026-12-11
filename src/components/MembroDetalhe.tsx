@@ -12,6 +12,7 @@ import { getStoredChurchId } from '@/lib/church-utils';
 import { excluirPessoa } from '@/lib/excluir-pessoa';
 import { buildAuthenticatedHeaders } from '@/lib/auth-headers';
 import { resolveApiErrorMessage, resolveApiSuccessMessage } from '@/lib/api-feedback';
+import IconeWhatsApp from '@/components/IconeWhatsApp';
 import RelacionamentosCard from '@/components/RelacionamentosCard';
 import EnderecoAutocomplete, { EnderecoGoogle } from '@/components/EnderecoAutocomplete';
 import {
@@ -28,7 +29,7 @@ import {
   AlertCircle, MessageSquare, Plus, Edit2, Trash2, User,
   Cake, Church, Clock, Briefcase, GraduationCap, Home,
   Users, BookOpen, Globe, Flag, ChevronDown, ChevronUp, Camera, Send, Copy,
-  ClipboardCheck, PenLine, Download,
+  ClipboardCheck, PenLine, Download, MoreHorizontal, Settings,
 } from 'lucide-react';
 import { buildCompletarCadastroUrl, enviarConviteWhatsApp } from '@/lib/cadastro-link';
 import { useIgrejaAtual } from '@/hooks/useNomeIgreja';
@@ -198,18 +199,18 @@ function SecaoColapsavel({
 }) {
   const [aberta, setAberta] = useState(defaultAberta);
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
       <button
         type="button"
         onClick={() => setAberta(!aberta)}
-        className="w-full flex items-center justify-between px-6 py-4 hover:bg-slate-50 transition-colors"
+        className="w-full flex items-center justify-between px-4 py-3 hover:bg-slate-50"
       >
         <h3 className="font-semibold text-slate-900 flex items-center gap-2">{icone}{titulo}</h3>
         {aberta
           ? <ChevronUp className="w-4 h-4 text-slate-400" />
           : <ChevronDown className="w-4 h-4 text-slate-400" />}
       </button>
-      {aberta && <div className="px-6 pb-6">{children}</div>}
+      {aberta && <div className="px-4 pb-4">{children}</div>}
     </div>
   );
 }
@@ -379,6 +380,7 @@ export default function MembroDetalhe({
   const [dadosAtuais, setDadosAtuais] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState('');
+  const [menuAberto, setMenuAberto] = useState(false);
   const [modoEdicao, setModoEdicao] = useState(false);
   const [fotoError, setFotoError] = useState(false);
   const [igrejaResumo, setIgrejaResumo] = useState<IgrejaResumo | null>(null);
@@ -1013,6 +1015,7 @@ export default function MembroDetalhe({
     }
   };
 
+  const botaoAcao = 'flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1.5 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-11 sm:flex-row sm:gap-2 sm:text-sm';
   const inputCls = 'w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent';
 
   if (loading && !membro) {
@@ -1060,87 +1063,127 @@ export default function MembroDetalhe({
     <div className={embutido ? '' : 'min-h-screen bg-slate-50'}>
       <main className={`${embutido ? '' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8'} ${modoEdicao ? 'pb-32' : ''}`}>
 
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
-            <button onClick={voltar} className="p-2 hover:bg-slate-200 rounded-lg transition-colors">
-              <ArrowLeft className="w-6 h-6 text-slate-600" />
-            </button>
-            <div className="flex items-center gap-4">
-              <div className="relative">
-                {membro.foto_url && !fotoError ? (
-                  <img
-                    src={membro.foto_url}
-                    alt={membro.nome}
-                    onError={() => setFotoError(true)}
-                    className="w-16 h-16 rounded-full object-cover border-2 border-blue-200 shadow-sm"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-full bg-blue-100 border-2 border-blue-200 flex items-center justify-center shadow-sm">
-                    <User className="w-8 h-8 text-blue-400" />
-                  </div>
-                )}
-                {modoEdicao && (
-                  <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-blue-600 rounded-full flex items-center justify-center cursor-pointer">
-                    <Camera className="w-3 h-3 text-white" />
-                  </div>
-                )}
+        {/* Cabeçalho: quem é e o que dá para fazer */}
+        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+          <button
+            onClick={voltar}
+            className={`-ml-2 -mt-2 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-700 hover:bg-slate-100 ${embutido ? 'lg:hidden' : ''}`}
+          >
+            <ArrowLeft className="h-5 w-5" /> {tr('Lista', 'Lista', 'List')}
+          </button>
+          <div className="flex items-center gap-3">
+            {membro.foto_url && !fotoError ? (
+              <img
+                src={membro.foto_url}
+                alt={membro.nome}
+                onError={() => setFotoError(true)}
+                className="h-14 w-14 shrink-0 rounded-full border-2 border-blue-200 object-cover"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-blue-200 bg-blue-100">
+                <User className="h-7 w-7 text-blue-400" />
               </div>
-              <div>
-                <h1 className="text-3xl font-bold text-slate-900">
-                  {membro.nome}
-                  {membro.apelido && (
-                    <span className="ml-2 text-xl font-medium text-slate-400">"{membro.apelido}"</span>
-                  )}
-                </h1>
-                <div className="flex items-center gap-2 mt-1 text-slate-500 text-sm">
-                  {membro.sexo && (
-                    <span>
-                      {membro.sexo === 'M'
-                        ? `♂ ${tr('Masculino', 'Masculino', 'Male')}`
-                        : `♀ ${tr('Feminino', 'Femenino', 'Female')}`}
-                    </span>
-                  )}
-                  {membro.profissao && <><span>·</span><span>{membro.profissao}</span></>}
-                  {idade && <><span>·</span><span>{idade} {tr('anos', 'años', 'years')}</span></>}
-                </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl font-bold leading-tight text-slate-900 sm:text-2xl">
+                {membro.nome}
+                {membro.apelido && <span className="ml-2 text-base font-medium text-slate-400">"{membro.apelido}"</span>}
+              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-500">
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                  membro.status_membro === 'ativo' ? 'bg-green-100 text-green-800 border-green-300' :
+                  membro.status_membro === 'visitante' ? 'bg-blue-100 text-blue-800 border-blue-300' :
+                  membro.status_membro === 'congregado' ? 'bg-purple-100 text-purple-800 border-purple-300' :
+                  membro.status_membro === 'afastado' ? 'bg-yellow-100 text-yellow-800 border-yellow-300' :
+                  membro.status_membro === 'mudou_se' ? 'bg-orange-100 text-orange-800 border-orange-300' :
+                  'bg-gray-100 text-gray-800 border-gray-300'
+                }`}>
+                  {getStatusLabel(membro.status_membro)}
+                </span>
+                {membro.cargo && (
+                  <span className={`rounded px-2 py-0.5 text-xs font-semibold ${getCargoCor(membro.cargo as CargoTipo)}`}>
+                    {getCargoLabelLocalized(membro.cargo as CargoTipo)}
+                  </span>
+                )}
+                {membro.ativo === false && (
+                  <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">
+                    {tr('Cadastro inativo', 'Registro inactivo', 'Inactive record')}
+                  </span>
+                )}
+                {idade !== null && <span>{idade} {tr('anos', 'años', 'years')}</span>}
+                {membro.profissao && <span>{membro.profissao}</span>}
               </div>
             </div>
           </div>
+
           {!modoEdicao && (
-            <div className="flex items-center gap-2 flex-wrap justify-end">
-              {podeUsarFicha && (
-                <>
-                  <button
-                    onClick={() => setAssinaturaAberta(true)}
-                    className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium text-sm"
-                  >
-                    <PenLine className="w-4 h-4" />
-                    {membro.assinatura_ficha
-                      ? tr('Reassinar ficha', 'Volver a firmar', 'Re-sign form')
-                      : tr('Assinar no tablet', 'Firmar en tablet', 'Sign on tablet')}
-                  </button>
-                  <button
-                    onClick={() => gerarFichaCandidatoPdf(membro, { tr, intlLocale, assinanteNome: NOME_PASTOR_PADRAO })}
-                    className="flex items-center gap-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium text-sm"
-                  >
-                    <Download className="w-4 h-4" /> {tr('Baixar Ficha (PDF)', 'Descargar Ficha (PDF)', 'Download Form (PDF)')}
-                  </button>
-                </>
-              )}
+            <div className="mt-4 grid grid-cols-5 gap-1.5 sm:gap-2">
+              <button onClick={abrirWhatsApp} disabled={!membro.telefone} className={`${botaoAcao} bg-green-600 text-white hover:bg-green-700`}>
+                <IconeWhatsApp className="h-5 w-5" /> WhatsApp
+              </button>
+              <button onClick={ligarPara} disabled={!membro.telefone} className={`${botaoAcao} bg-blue-600 text-white hover:bg-blue-700`}>
+                <Phone className="h-5 w-5" /> {tr('Ligar', 'Llamar', 'Call')}
+              </button>
+              <button onClick={() => setModalNotaAberto(true)} className={`${botaoAcao} bg-purple-600 text-white hover:bg-purple-700`}>
+                <MessageSquare className="h-5 w-5" /> {tr('Nota', 'Nota', 'Note')}
+              </button>
               <button
                 onClick={() => { setMensagem(''); setModoEdicao(true); }}
                 disabled={!dadosAtuais}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium disabled:opacity-50"
+                className={`${botaoAcao} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}
               >
-                <Edit2 className="w-4 h-4" /> {tr('Editar', 'Editar', 'Edit')}
+                <Edit2 className="h-5 w-5" /> {tr('Editar', 'Editar', 'Edit')}
               </button>
+              <div className="relative">
+                <button
+                  onClick={() => setMenuAberto((v) => !v)}
+                  aria-expanded={menuAberto}
+                  className={`${botaoAcao} w-full border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}
+                >
+                  <MoreHorizontal className="h-5 w-5" /> {tr('Mais', 'Más', 'More')}
+                </button>
+                {menuAberto && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setMenuAberto(false)} />
+                    <div className="absolute right-0 z-40 mt-1 w-72 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+                      {[
+                        { rotulo: tr('Pedir que complete o cadastro', 'Pedir que complete el registro', 'Ask to complete their record'), icone: Send, acao: pedirCadastro },
+                        { rotulo: tr('Copiar link do cadastro', 'Copiar enlace del registro', 'Copy record link'), icone: Copy, acao: () => void copiarLinkCadastro() },
+                        ...(podeUsarFicha
+                          ? [
+                              {
+                                rotulo: membro.assinatura_ficha
+                                  ? tr('Reassinar ficha', 'Volver a firmar', 'Re-sign form')
+                                  : tr('Assinar ficha no tablet', 'Firmar ficha en tablet', 'Sign form on tablet'),
+                                icone: PenLine,
+                                acao: () => setAssinaturaAberta(true),
+                              },
+                              {
+                                rotulo: tr('Baixar ficha (PDF)', 'Descargar ficha (PDF)', 'Download form (PDF)'),
+                                icone: Download,
+                                acao: () => void gerarFichaCandidatoPdf(membro, { tr, intlLocale, assinanteNome: NOME_PASTOR_PADRAO }),
+                              },
+                            ]
+                          : []),
+                      ].map(({ rotulo, icone: Icone, acao }) => (
+                        <button
+                          key={rotulo}
+                          onClick={() => { setMenuAberto(false); acao(); }}
+                          className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-slate-800 hover:bg-slate-100"
+                        >
+                          <Icone className="h-4 w-4 shrink-0 text-slate-500" /> {rotulo}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           )}
         </div>
 
         {podeUsarFicha && membro.assinatura_ficha_em && (
-          <p className="text-xs text-slate-400 -mt-4 mb-6 text-right">
+          <p className="text-xs text-slate-400 -mt-2 mb-3 text-right">
             {tr('Ficha assinada em', 'Ficha firmada el', 'Form signed on')}{' '}
             {new Date(membro.assinatura_ficha_em).toLocaleString(intlLocale)}
           </p>
@@ -1169,68 +1212,8 @@ export default function MembroDetalhe({
           </div>
         )}
 
-        <div className="grid lg:grid-cols-3 gap-6">
-          {/* ── Coluna Principal ── */}
-          <div className={`${modoEdicao ? 'lg:col-span-3' : 'lg:col-span-2'} space-y-6`}>
-
-            {/* Ações Rápidas */}
-            {!modoEdicao && (
-              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <h3 className="font-semibold text-slate-900 mb-4">
-                  {tr('Ações Rápidas', 'Acciones Rápidas', 'Quick Actions')}
-                </h3>
-                <div className="grid sm:grid-cols-3 gap-3">
-                  <button
-                    onClick={abrirWhatsApp}
-                    disabled={!membro.telefone}
-                    className="flex items-center justify-center gap-2 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                  >
-                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
-                    </svg>
-                    WhatsApp
-                  </button>
-                  <button
-                    onClick={ligarPara}
-                    disabled={!membro.telefone}
-                    className="flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-medium"
-                  >
-                    <Phone className="w-5 h-5" /> {tr('Ligar', 'Llamar', 'Call')}
-                  </button>
-                  <button
-                    onClick={() => setModalNotaAberto(true)}
-                    className="flex items-center justify-center gap-2 px-4 py-3 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium"
-                  >
-                    <Plus className="w-5 h-5" /> {tr('Nova Nota', 'Nueva Nota', 'New Note')}
-                  </button>
-                </div>
-
-                {/* Link para o próprio membro completar o cadastro */}
-                <div className="mt-4 pt-4 border-t border-slate-100">
-                  <p className="text-xs text-slate-500 mb-2">
-                    {tr(
-                      'Peça que o próprio membro complete o cadastro (e o dos filhos):',
-                      'Pide que el propio miembro complete el registro (y el de los hijos):',
-                      'Ask the member to complete their own data (and their children):'
-                    )}
-                  </p>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <button
-                      onClick={pedirCadastro}
-                      className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors font-medium text-sm"
-                    >
-                      <Send className="w-4 h-4" /> {tr('Pedir cadastro (WhatsApp)', 'Pedir registro (WhatsApp)', 'Request data (WhatsApp)')}
-                    </button>
-                    <button
-                      onClick={copiarLinkCadastro}
-                      className="flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium text-sm"
-                    >
-                      <Copy className="w-4 h-4" /> {tr('Copiar link', 'Copiar enlace', 'Copy link')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+        <div className="space-y-4">
+          <div className="space-y-4">
 
             {/* ══ MODO EDIÇÃO ══ */}
             {modoEdicao ? (
@@ -1646,6 +1629,33 @@ export default function MembroDetalhe({
             ) : (
               /* ══ MODO VISUALIZAÇÃO ══ */
               <>
+                {(membro.situacao_saude || membro.observacoes) && (
+                  <SecaoColapsavel titulo={tr('Saúde & Observações', 'Salud y Observaciones', 'Health & Notes')} icone={<AlertCircle className="w-5 h-5 text-slate-600" />}>
+                    {membro.situacao_saude && (
+                      <div className="p-4 bg-red-50 border border-red-200 rounded-lg mb-3">
+                        <div className="flex items-start gap-2">
+                          <Heart className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <p className="text-sm font-semibold text-red-900 mb-1">{tr('Situação de Saúde', 'Situación de Salud', 'Health Status')}</p>
+                            <p className="text-sm text-red-800">{membro.situacao_saude}</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {membro.observacoes && (
+                      <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                        <div className="flex items-start gap-2">
+                          <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
+                          <div>
+                            <p className="text-sm font-semibold text-amber-900 mb-1">{tr('Observações', 'Observaciones', 'Notes')}</p>
+                            <p className="text-sm text-amber-800 whitespace-pre-line">{membro.observacoes}</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </SecaoColapsavel>
+                )}
+
                 <SecaoColapsavel titulo={tr('Dados Pessoais', 'Datos Personales', 'Personal Data')} icone={<User className="w-5 h-5 text-slate-600" />}>
                   <div className="grid sm:grid-cols-2 gap-4">
                     <CampoInfo icone={<Mail className="w-5 h-5" />} label="Email" valor={membro.email} />
@@ -1795,55 +1805,30 @@ export default function MembroDetalhe({
                     </div>
                   )}
                 </SecaoColapsavel>
-
-                {(membro.situacao_saude || membro.observacoes) && (
-                  <SecaoColapsavel titulo={tr('Saúde & Observações', 'Salud y Observaciones', 'Health & Notes')} icone={<AlertCircle className="w-5 h-5 text-slate-600" />}>
-                    {membro.situacao_saude && (
-                      <div className="p-4 bg-red-50 border border-red-200 rounded-lg mb-3">
-                        <div className="flex items-start gap-2">
-                          <Heart className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
-                          <div>
-                            <p className="text-sm font-semibold text-red-900 mb-1">{tr('Situação de Saúde', 'Situación de Salud', 'Health Status')}</p>
-                            <p className="text-sm text-red-800">{membro.situacao_saude}</p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                    {membro.observacoes && (
-                      <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
-                        <div className="flex items-start gap-2">
-                          <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
-                          <div>
-                            <p className="text-sm font-semibold text-amber-900 mb-1">{tr('Observações', 'Observaciones', 'Notes')}</p>
-                            <p className="text-sm text-amber-800 whitespace-pre-line">{membro.observacoes}</p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </SecaoColapsavel>
-                )}
               </>
             )}
 
-            {/* Timeline de Notas */}
             {!modoEdicao && (
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-semibold text-slate-900 flex items-center gap-2">
-                  <MessageSquare className="w-5 h-5 text-slate-600" /> {tr('Histórico de Acompanhamento', 'Historial de Seguimiento', 'Follow-up History')}
-                </h3>
-                <button
-                  onClick={() => setModalNotaAberto(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors text-sm font-medium"
-                >
-                  <Plus className="w-4 h-4" /> {tr('Nova Nota', 'Nueva Nota', 'New Note')}
-                </button>
-              </div>
+            <RelacionamentosCard
+              membroId={membroId}
+              membroNome={membro.nome}
+              membroSexo={membro.sexo}
+              autorId={usuarioPermitido?.id}
+              podeEditar={permissoes.isSuperAdmin || ['admin', 'pastor', 'presbitero'].includes(usuarioPermitido?.cargo || '')}
+              onNavegar={navegarMembro}
+              pessoasConhecidas={pessoasConhecidas}
+            />
+            )}
+
+            {/* Acompanhamento */}
+            {!modoEdicao && (
+            <div className="bg-white rounded-xl border border-slate-200 p-4">
+              <h3 className="mb-3 font-semibold text-slate-900 flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-slate-600" /> {tr('Acompanhamento', 'Seguimiento', 'Follow-up')}
+                {notas.length > 0 && <span className="font-normal text-slate-500">({notas.length})</span>}
+              </h3>
               {notas.length === 0 ? (
-                <div className="text-center py-8 text-slate-500">
-                  <MessageSquare className="w-12 h-12 mx-auto mb-2 text-slate-400" />
-                  <p className="text-sm">{tr('Nenhuma nota de acompanhamento ainda', 'Todavía no hay notas de seguimiento', 'No follow-up notes yet')}</p>
-                </div>
+                <p className="text-sm text-slate-500">{tr('Nenhuma nota ainda.', 'Aún no hay notas.', 'No notes yet.')}</p>
               ) : (
                 <div className="space-y-4">
                   {notas.map((nota) => (
@@ -1873,81 +1858,16 @@ export default function MembroDetalhe({
             )}
           </div>
 
-          {/* ── Sidebar ── */}
-          {!modoEdicao && (
-          <div className="space-y-6">
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-              <h3 className="font-semibold text-slate-900 mb-4">{tr('Status', 'Estado', 'Status')}</h3>
-              <div className="space-y-3">
-                <div>
-                  <p className="text-xs text-slate-500 mb-1">{tr('Tipo', 'Tipo', 'Type')}</p>
-                  <span className={`px-3 py-1 rounded text-sm font-semibold ${getCargoCor(membro.cargo as CargoTipo)}`}>{getCargoLabelLocalized(membro.cargo as CargoTipo)}</span>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500 mb-1">{tr('Situação', 'Situación', 'Status')}</p>
-                  <span className={`px-3 py-1 rounded-full text-sm font-semibold border ${
-                    membro.status_membro === 'ativo' ? 'bg-green-100 text-green-800 border-green-300' :
-                    membro.status_membro === 'visitante' ? 'bg-blue-100 text-blue-800 border-blue-300' :
-                    membro.status_membro === 'congregado' ? 'bg-purple-100 text-purple-800 border-purple-300' :
-                    membro.status_membro === 'afastado' ? 'bg-yellow-100 text-yellow-800 border-yellow-300' :
-                    membro.status_membro === 'mudou_se' ? 'bg-orange-100 text-orange-800 border-orange-300' :
-                    'bg-gray-100 text-gray-800 border-gray-300'
-                  }`}>
-                    {getStatusLabel(membro.status_membro)}
-                  </span>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500 mb-1">{tr('Cadastro', 'Registro', 'Record')}</p>
-                  <span className={`px-3 py-1 rounded text-sm font-semibold ${membro.ativo ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                    {membro.ativo ? tr('Ativo', 'Activo', 'Active') : tr('Inativo', 'Inactivo', 'Inactive')}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {(membro.grupo_familiar_nome || membro.grupo_familiar_lider) && (
-              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-                <h3 className="font-semibold text-slate-900 mb-3 flex items-center gap-2">
-                  <Home className="w-5 h-5 text-slate-600" /> {tr('Grupo Familiar', 'Grupo Familiar', 'Family Group')}
-                </h3>
-                {membro.grupo_familiar_nome && (
-                  <div className="mb-2">
-                    <p className="text-xs text-slate-500">{tr('Nome do Grupo', 'Nombre del Grupo', 'Group Name')}</p>
-                    <p className="text-sm font-semibold text-slate-900">{membro.grupo_familiar_nome}</p>
-                  </div>
-                )}
-                {membro.grupo_familiar_lider && (
-                  <div>
-                    <p className="text-xs text-slate-500">{tr('Líder', 'Líder', 'Leader')}</p>
-                    <p className="text-sm font-semibold text-slate-900">{membro.grupo_familiar_lider}</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-              <h3 className="font-semibold text-slate-900 mb-4">{tr('Estatísticas', 'Estadísticas', 'Statistics')}</h3>
-              <div className="space-y-3">
-                {[
-                  { label: tr('Total de Notas', 'Total de Notas', 'Total Notes'), val: notas.length, cor: 'text-slate-900' },
-                  { label: tr('Visitas', 'Visitas', 'Visits'), val: notas.filter((n) => n.tipo === 'visita').length, cor: 'text-blue-600' },
-                  { label: tr('Ligações', 'Llamadas', 'Calls'), val: notas.filter((n) => n.tipo === 'ligacao').length, cor: 'text-green-600' },
-                  { label: tr('Urgentes', 'Urgentes', 'Urgent'), val: notas.filter((n) => n.tipo === 'urgente').length, cor: 'text-red-600' },
-                ].map((stat) => (
-                  <div key={stat.label} className="flex items-center justify-between">
-                    <span className="text-sm text-slate-600">{stat.label}</span>
-                    <span className={`text-lg font-bold ${stat.cor}`}>{stat.val}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {permissoes.isSuperAdmin && (
-              <div className="bg-red-50 rounded-xl shadow-sm border border-red-200 p-6 space-y-4">
-                <h3 className="font-semibold text-red-800 text-sm uppercase tracking-wide">
-                  {tr('Zona do Superadmin', 'Zona del Superadmin', 'Superadmin Zone')}
-                </h3>
-
+          {/* Administração do cadastro: recolhida, para não ficar no caminho */}
+          {!modoEdicao && (permissoes.isSuperAdmin || permissoes.podeGerenciarUsuarios) && (
+            <SecaoColapsavel
+              titulo={tr('Administração do cadastro', 'Administración del registro', 'Record administration')}
+              icone={<Settings className="w-5 h-5 text-slate-600" />}
+              defaultAberta={false}
+            >
+              <div className="max-w-md space-y-4">
+                {permissoes.isSuperAdmin && (
+                <>
                 {/* Toggle is_teste */}
                 <label className="flex items-center justify-between gap-3 cursor-pointer">
                   <span className="text-sm text-red-700 font-medium">
@@ -1996,6 +1916,9 @@ export default function MembroDetalhe({
                   </p>
                 )}
 
+                </>
+                )}
+
                 {/* Botão deletar */}
                 {!confirmandoDelete ? (
                   <button
@@ -2037,18 +1960,7 @@ export default function MembroDetalhe({
                   </p>
                 )}
               </div>
-            )}
-
-            <RelacionamentosCard
-              membroId={membroId}
-              membroNome={membro.nome}
-              membroSexo={membro.sexo}
-              autorId={usuarioPermitido?.id}
-              podeEditar={permissoes.isSuperAdmin || ['admin', 'pastor', 'presbitero'].includes(usuarioPermitido?.cargo || '')}
-              onNavegar={navegarMembro}
-              pessoasConhecidas={pessoasConhecidas}
-            />
-          </div>
+            </SecaoColapsavel>
           )}
         </div>
       </main>

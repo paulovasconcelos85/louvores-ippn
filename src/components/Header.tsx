@@ -114,7 +114,7 @@ export default function Header() {
       : '/';
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 border-b-[3px] border-double border-[#1e1208]/25 bg-[#f4efe5]/90 backdrop-blur-md">
+    <header className="print:hidden fixed top-0 left-0 right-0 z-50 border-b-[3px] border-double border-[#1e1208]/25 bg-[#f4efe5]/90 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
         
         {/* Esquerda: Voltar + Logo */}

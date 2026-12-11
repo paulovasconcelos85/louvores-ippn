@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { jsPDF } from 'jspdf';
 import { supabase } from '@/lib/supabase';
@@ -9,17 +9,16 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { CargoTipo, getCargoCor } from '@/lib/permissions';
 import { formatPhoneNumber, linkWhatsApp } from '@/lib/phone-mask';
 import { getStoredChurchId } from '@/lib/church-utils';
-import { excluirPessoa } from '@/lib/excluir-pessoa';
 import { buildAuthenticatedHeaders } from '@/lib/auth-headers';
 import { resolveApiErrorMessage } from '@/lib/api-feedback';
+import IconeWhatsApp from '@/components/IconeWhatsApp';
+import { carregarLogoIgreja, criarListaComungantesPdf } from '@/lib/lista-comungantes-pdf';
 import FamiliaView from '@/components/FamiliaView';
 import MembroDetalhe from '@/components/MembroDetalhe';
 import { getIntlLocale } from '@/i18n/config';
 import { useLocale } from '@/i18n/provider';
 import {
-  Users, Phone, MapPin, Calendar, Heart, AlertCircle,
-  Search, Filter, Cake, Church, Mail, Briefcase, Home, BookOpen, Printer,
-  LayoutList, Table2, Send, Copy, ChevronDown,
+  Phone, Heart, AlertCircle, Search, Filter, Cake, Briefcase, Plus, Printer, Send, Copy,
 } from 'lucide-react';
 import { buildCompletarCadastroUrl, enviarConviteWhatsApp } from '@/lib/cadastro-link';
 import { buscarRelacionamentosDasPessoas } from '@/lib/relacionamentos';
@@ -121,12 +120,6 @@ function getBirthdayDateForYear(data: string | null, year: number) {
   return parsed ? new Date(year, parsed.month - 1, parsed.day) : null;
 }
 
-const CURSOS_DISCIPULADO: Record<string, string> = {
-  apostila_01: 'Ap. 01 — Conhecendo a Jesus',
-  apostila_02: 'Ap. 02 — Conhecendo a Nova Vida',
-  apostila_03: 'Ap. 03 — Conhecendo a Nossa Fé',
-};
-
 // Cache em memória dos membros já carregados, para evitar recarregar a lista
 // toda vez que o usuário sai da tela e volta. É invalidado quando a igreja ou o
 // usuário muda (o superadmin vê cadastros de teste; os demais, não).
@@ -137,6 +130,14 @@ const membrosCache: {
   membros: Membro[];
   igreja: IgrejaResumo | null;
 } = { carregado: false, igrejaId: null, usuarioId: null, membros: [], igreja: null };
+
+const CONSULTA_DESKTOP = '(min-width: 1024px)';
+const estaNoDesktop = () => window.matchMedia(CONSULTA_DESKTOP).matches;
+function observarDesktop(aoMudar: () => void) {
+  const consulta = window.matchMedia(CONSULTA_DESKTOP);
+  consulta.addEventListener('change', aoMudar);
+  return () => consulta.removeEventListener('change', aoMudar);
+}
 
 // ─── Avatar do membro ─────────────────────────────────────────────────────────
 function MembroAvatar({ nome, fotoUrl, size = 'md' }: { nome: string; fotoUrl: string | null; size?: 'sm' | 'md' }) {
@@ -177,6 +178,7 @@ export default function PastorarMembrosPage() {
   const [filtrosExpandidos, setFiltrosExpandidos] = useState(false);
   const [igrejaResumo, setIgrejaResumo] = useState<IgrejaResumo | null>(() => membrosCache.igreja);
   const [membroSelecionadoId, setMembroSelecionadoId] = useState<string | null>(null);
+  const [menuAberto, setMenuAberto] = useState(false);
   const [gerandoPdfFamilia, setGerandoPdfFamilia] = useState(false);
 
   // Filtros
@@ -261,15 +263,46 @@ export default function PastorarMembrosPage() {
     void carregarMembros();
   }, [user, podeAcessar, carregarMembros]);
 
-  // A visualização padrão é a de detalhe (lista + membro selecionado ao lado),
-  // por isso já abrimos com o primeiro membro selecionado assim que a lista chega.
+  // No computador, lista e ficha ficam lado a lado e a primeira pessoa já vem
+  // aberta. No celular, começa pela lista.
+  const ehDesktop = useSyncExternalStore(observarDesktop, estaNoDesktop, () => false);
   const autoSelecaoFeitaRef = useRef(false);
   useEffect(() => {
-    if (autoSelecaoFeitaRef.current) return;
+    if (!ehDesktop || autoSelecaoFeitaRef.current) return;
     if (membroSelecionadoId || membros.length === 0) return;
     autoSelecaoFeitaRef.current = true;
-    setMembroSelecionadoId(membros[0].id);
-  }, [membros, membroSelecionadoId]);
+    setMembroSelecionadoId((membros.find(m => m.ativo) ?? membros[0]).id);
+  }, [ehDesktop, membros, membroSelecionadoId]);
+
+  // No celular, a ficha entra no histórico: o "voltar" do aparelho volta à lista.
+  const rolagemListaRef = useRef(0);
+  const abrirMembro = (id: string) => {
+    if (!ehDesktop && !membroSelecionadoId) {
+      rolagemListaRef.current = window.scrollY;
+      window.history.pushState({ fichaMembro: true }, '');
+    }
+    setMembroSelecionadoId(id);
+    window.scrollTo(0, 0);
+  };
+
+  const fecharMembro = () => {
+    if (!ehDesktop && window.history.state?.fichaMembro) window.history.back();
+    else setMembroSelecionadoId(null);
+  };
+
+  useEffect(() => {
+    if (ehDesktop) return;
+    const aoVoltar = () => setMembroSelecionadoId(null);
+    window.addEventListener('popstate', aoVoltar);
+    return () => window.removeEventListener('popstate', aoVoltar);
+  }, [ehDesktop]);
+
+  useLayoutEffect(() => {
+    if (!ehDesktop && !membroSelecionadoId && rolagemListaRef.current) {
+      window.scrollTo(0, rolagemListaRef.current);
+      rolagemListaRef.current = 0;
+    }
+  }, [ehDesktop, membroSelecionadoId]);
 
   const churchTimezone = igrejaResumo?.timezone || DEFAULT_TIMEZONE;
 
@@ -466,14 +499,32 @@ export default function PastorarMembrosPage() {
     .filter((m) => !m.is_teste)
     .sort((a, b) => a.nome.localeCompare(b.nome, intlLocale, { sensitivity: 'base' }));
   const localizacaoIgreja = [igrejaResumo?.cidade, igrejaResumo?.uf, igrejaResumo?.pais].filter(Boolean).join(', ');
-  const tituloListaVotacao = tr('Lista de Membros Comungantes', 'Lista de Miembros Comulgantes', 'Communicant Member List');
-  const descricaoListaVotacao = tr(
-    'Comungantes ativos — habilitados a votar (Art. 12–13, CI/IPB)',
-    'Comulgantes activos — habilitados para votar (Art. 12–13, CI/IPB)',
-    'Active communicants — eligible to vote (Art. 12–13, CI/IPB)'
-  );
 
-  const imprimirListaVotacao = () => window.print();
+  const baixarListaComungantes = async () => {
+    try {
+      const { data } = await supabase
+        .from('igrejas')
+        .select('nome, nome_completo, endereco_completo, cidade, uf, logo_url')
+        .eq('id', getStoredChurchId() || '')
+        .maybeSingle();
+      const cidadeUf = [data?.cidade, data?.uf].filter(Boolean).join(' – ');
+      const doc = criarListaComungantesPdf(
+        membrosParaVotacao.map((m) => ({ nome: m.nome, telefone: m.telefone ? formatPhoneNumber(m.telefone) : '' })),
+        {
+          igrejaNome: data?.nome_completo?.trim() || data?.nome?.trim() || '',
+          igrejaLocal: data?.endereco_completo?.trim() || cidadeUf,
+          cidade: data?.cidade?.trim() || '',
+          logo: await carregarLogoIgreja(data?.logo_url),
+          intlLocale,
+          tr,
+        }
+      );
+      doc.save(`${tr('rol-de-comungantes', 'rol-de-comulgantes', 'communicant-roll')}-${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch (err) {
+      console.error('Erro ao gerar lista de comungantes:', err);
+      setMensagem(tr('Erro ao gerar a lista de comungantes.', 'Error al generar la lista de comulgantes.', 'Error generating the communicant list.'));
+    }
+  };
 
   type ColunaImpressao = { label: string; width: number; align?: 'left' | 'center'; get: (m: Membro, numero: number) => string };
   type BlocoImpressao =
@@ -815,29 +866,27 @@ export default function PastorarMembrosPage() {
     enviarConviteWhatsApp(membro.nome, membro.telefone, membro.cadastro_token, paisIgreja);
   };
 
-  const excluirMembro = async (membro: Membro) => {
-    const confirmar = window.confirm(
-      tr(
-        `Excluir o cadastro de ${membro.nome}? O acesso ao sistema, se houver, também sai. Esta ação não pode ser desfeita.`,
-        `¿Eliminar el registro de ${membro.nome}? El acceso al sistema, si existe, también se elimina. Esta acción no se puede deshacer.`,
-        `Delete ${membro.nome}'s registration? Any system access is removed too. This cannot be undone.`
-      )
-    );
-    if (!confirmar) return;
+  const semTestes = membros.filter(m => !m.is_teste);
+  const totalListado = membrosFiltrados.filter(m => !m.is_teste).length;
+  const fichaAberta = visao === 'lista' && !!membroSelecionadoId;
 
-    const resultado = await excluirPessoa(membro.id, locale);
+  const filtrosAtivos = [
+    filtroStatus !== 'todos', filtroAniversario !== 'todos', mostrarInativos, filtroBatismo !== 'todos',
+    filtroGrupo !== 'todos', !!filtroProfissao, filtroFaixaEtaria !== 'todos', filtroEstadoCivil !== 'todos',
+    filtroSexo !== 'todos', filtroCargo !== 'todos',
+  ].filter(Boolean).length;
 
-    if (!resultado.success) {
-      if (!resultado.cancelado) setMensagem(resultado.error);
-      return;
-    }
-
-    setMensagem(resultado.message);
-    setMembros(prev => {
-      const atualizados = prev.filter(m => m.id !== membro.id);
-      membrosCache.membros = atualizados;
-      return atualizados;
-    });
+  const limparFiltros = () => {
+    setFiltroStatus('todos');
+    setFiltroAniversario('todos');
+    setMostrarInativos(false);
+    setFiltroBatismo('todos');
+    setFiltroGrupo('todos');
+    setFiltroProfissao('');
+    setFiltroFaixaEtaria('todos');
+    setFiltroEstadoCivil('todos');
+    setFiltroSexo('todos');
+    setFiltroCargo('todos');
   };
 
   if (totalLoading) {
@@ -861,355 +910,134 @@ export default function PastorarMembrosPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <style>{`
-        @media print {
-          body {
-            background: #ffffff !important;
-          }
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-24">
 
-          #membros-admin-screen {
-            display: none !important;
-          }
-
-          #lista-membros-impressao {
-            display: block !important;
-            position: static !important;
-            width: 100%;
-            padding: 0;
-          }
-
-          @page {
-            margin: 16mm;
-          }
-        }
-      `}</style>
-
-      <section
-        id="lista-membros-impressao"
-        className="hidden bg-white text-slate-900 print:block"
-        aria-hidden="true"
-      >
-        <header className="mb-6 border-b-2 border-slate-900 pb-3">
-          <h1 className="m-0 text-[22px] font-bold">
-            {tituloListaVotacao}
-          </h1>
-          <p className="m-0 mt-1 text-sm text-slate-600">
-            {localizacaoIgreja || igrejaResumo?.slug || ''}
-          </p>
-          <p className="m-0 mt-1 text-sm text-slate-600">
-            {descricaoListaVotacao} · {membrosParaVotacao.length}
-          </p>
-        </header>
-        <table className="w-full border-collapse text-xs">
-          <thead>
-            <tr>
-              <th className="w-10 border border-slate-300 bg-slate-100 p-2 text-center text-slate-700">#</th>
-              <th className="border border-slate-300 bg-slate-100 p-2 text-left text-slate-700">
-                {tr('Nome', 'Nombre', 'Name')}
-              </th>
-              <th className="border border-slate-300 bg-slate-100 p-2 text-left text-slate-700">
-                {tr('Telefone', 'Teléfono', 'Phone')}
-              </th>
-              <th className="w-1/3 border border-slate-300 bg-slate-100 p-2 text-left text-slate-700">
-                {tr('Assinatura', 'Firma', 'Signature')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {membrosParaVotacao.map((membro, index) => (
-              <tr key={membro.id}>
-                <td className="border border-slate-300 p-2 text-center">{index + 1}</td>
-                <td className="border border-slate-300 p-2">{membro.nome}</td>
-                <td className="border border-slate-300 p-2">
-                  {membro.telefone ? formatPhoneNumber(membro.telefone) : ''}
-                </td>
-                <td className="border border-slate-300 p-2">&nbsp;</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-
-      <main id="membros-admin-screen" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-900 flex items-center gap-3">
-              <Users className="w-8 h-8 text-blue-600" />{' '}
+        {/* Barra: título, visões e ações. No celular, some enquanto a ficha está aberta. */}
+        <div className={fichaAberta ? 'hidden lg:block' : ''}>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <h1 className="mr-auto text-xl font-bold text-slate-900">
               {tr('Pastorear Membros', 'Pastorear Miembros', 'Member Care')}
             </h1>
-            <p className="text-slate-600 mt-1">
-              {tr(
-                'Acompanhamento e cuidado pastoral da igreja',
-                'Seguimiento y cuidado pastoral de la iglesia',
-                'Pastoral follow-up and care for the church'
-              )}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
             <button
-              onClick={imprimirListaVotacao}
-              className="flex items-center gap-2 px-4 py-2 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-semibold text-sm shadow-sm"
+              onClick={() => router.push('/admin/membros/novo')}
+              className="order-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
             >
-              <Printer className="w-4 h-4" />
-              {tr('Imprimir membros', 'Imprimir miembros', 'Print members')}
-            </button>
-            <button
-              onClick={gerarPdfTodos}
-              className="flex items-center gap-2 px-4 py-2 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-semibold text-sm shadow-sm"
-            >
-              <Printer className="w-4 h-4" />
-              {tr('Baixar PDF (todos)', 'Descargar PDF (todos)', 'Download PDF (all)')}
-            </button>
-            <button
-              onClick={gerarPdfPorFamilia}
-              disabled={gerandoPdfFamilia}
-              className="flex items-center gap-2 px-4 py-2 bg-white text-slate-700 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors font-semibold text-sm shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Users className="w-4 h-4" />
-              {gerandoPdfFamilia
-                ? tr('Gerando...', 'Generando...', 'Generating...')
-                : tr('Baixar PDF (por família)', 'Descargar PDF (por familia)', 'Download PDF (by family)')}
-            </button>
-            <button onClick={() => router.push('/admin/membros/novo')}
-              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors font-semibold text-sm shadow-sm">
-              <span className="text-lg leading-none">+</span>{' '}
+              <Plus className="h-4 w-4" />
               {tr('Adicionar', 'Agregar', 'Add')}
             </button>
-            <button onClick={() => router.push('/admin')} className="px-4 py-2 text-slate-600 hover:text-slate-900 transition-colors font-medium">
-              ← {tr('Voltar', 'Volver', 'Back')}
-            </button>
-          </div>
-        </div>
-
-        {/* Mensagem */}
-        {mensagem && (
-          <div className={`mb-6 p-4 rounded-lg ${mensagem.includes('sucesso') ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
-            <div className="flex items-center justify-between">
-              <span className="text-sm">{mensagem}</span>
+            <div className="relative order-3">
               <button
-                onClick={() => setMensagem('')}
-                className="text-current opacity-50 hover:opacity-100"
-                aria-label={tr('Fechar mensagem', 'Cerrar mensaje', 'Close message')}
+                onClick={() => setMenuAberto((v) => !v)}
+                aria-expanded={menuAberto}
+                aria-label={tr('Imprimir e baixar', 'Imprimir y descargar', 'Print and download')}
+                title={tr('Imprimir e baixar', 'Imprimir y descargar', 'Print and download')}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
               >
-                ✕
+                <Printer className="h-5 w-5" />
               </button>
-            </div>
-          </div>
-        )}
-
-        {membroSelecionadoId ? (
-          /* ── Split view: lista compacta à esquerda + detalhe à direita ── */
-          <div className="flex flex-col lg:flex-row gap-6">
-            <aside className="hidden lg:block lg:w-72 lg:shrink-0">
-              <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)]">
-                <div className="px-3 py-2.5 border-b border-slate-200 shrink-0">
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input
-                      type="text"
-                      value={filtroTexto}
-                      onChange={e => setFiltroTexto(e.target.value)}
-                      placeholder={tr('Buscar...', 'Buscar...', 'Search...')}
-                      className="w-full pl-8 pr-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    />
+              {menuAberto && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setMenuAberto(false)} />
+                  <div className="absolute right-0 z-40 mt-1 w-72 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+                    {[
+                      { rotulo: tr('Lista de comungantes (PDF)', 'Lista de comulgantes (PDF)', 'Communicant list (PDF)'), acao: baixarListaComungantes },
+                      { rotulo: tr('Baixar PDF com todos', 'Descargar PDF con todos', 'Download PDF of everyone'), acao: gerarPdfTodos },
+                      { rotulo: tr('Baixar PDF por família', 'Descargar PDF por familia', 'Download PDF by family'), acao: gerarPdfPorFamilia },
+                    ].map(({ rotulo, acao }) => (
+                      <button
+                        key={rotulo}
+                        onClick={() => { setMenuAberto(false); void acao(); }}
+                        disabled={gerandoPdfFamilia}
+                        className="block w-full px-4 py-3 text-left text-sm text-slate-800 hover:bg-slate-100 disabled:opacity-50"
+                      >
+                        {rotulo}
+                      </button>
+                    ))}
                   </div>
-                </div>
-                <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
-                  {membrosFiltrados.map(m => (
-                    <button
-                      key={m.id}
-                      onClick={() => setMembroSelecionadoId(m.id)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors border-l-4 ${
-                        m.id === membroSelecionadoId
-                          ? 'bg-blue-50 border-blue-600'
-                          : 'border-transparent hover:bg-slate-50'
-                      } ${!m.ativo ? 'opacity-60' : ''}`}
-                    >
-                      <MembroAvatar nome={m.nome} fotoUrl={m.foto_url} size="sm" />
-                      <div className="min-w-0">
-                        <p className="font-medium text-slate-900 text-sm truncate">{m.nome}</p>
-                        <p className="text-xs text-slate-500 truncate">{getStatusLabel(m.status_membro)}</p>
-                      </div>
-                    </button>
-                  ))}
-                  {membrosFiltrados.length === 0 && (
-                    <p className="px-3 py-6 text-center text-sm text-slate-400">
-                      {tr('Nenhum membro encontrado', 'No se encontraron miembros', 'No members found')}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </aside>
-            <div className="flex-1 min-w-0">
-              <MembroDetalhe
-                key={membroSelecionadoId}
-                membroId={membroSelecionadoId}
-                embutido
-                membroInicial={membros.find(m => m.id === membroSelecionadoId) ?? null}
-                pessoasConhecidas={membros}
-                onVoltar={() => setMembroSelecionadoId(null)}
-                onNavegarMembro={(id) => setMembroSelecionadoId(id)}
-                onAtualizado={() => void carregarMembros(true)}
-              />
+                </>
+              )}
             </div>
-          </div>
-        ) : (
-        <>
-        {/* Aniversariantes de Hoje */}
-        {aniversariantesHoje.length > 0 && (
-          <div className="bg-gradient-to-r from-pink-50 to-purple-50 border-2 border-pink-300 rounded-xl p-6 mb-6">
-            <div className="flex items-center gap-3 mb-4">
-              <Cake className="w-8 h-8 text-pink-600" />
-              <div>
-                <h3 className="text-xl font-bold text-pink-900">
-                  {tr(
-                    'Aniversariantes de Hoje',
-                    'Cumpleañeros de Hoy',
-                    "Today's Birthdays"
-                  )}
-                </h3>
-                <p className="text-sm text-pink-700">
-                  {tr(
-                    'Não esqueça de parabenizar',
-                    'No olvides felicitar',
-                    "Don't forget to congratulate them"
-                  )}
-                </p>
-              </div>
-            </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {aniversariantesHoje.map(membro => (
-                <div key={membro.id}
-                  className="bg-white rounded-lg p-4 border-2 border-pink-200 hover:border-pink-400 transition-colors cursor-pointer"
-                  onClick={() => setMembroSelecionadoId(membro.id)}>
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex items-center gap-3">
-                      <MembroAvatar nome={membro.nome} fotoUrl={membro.foto_url} />
-                      <div>
-                        <p className="font-bold text-slate-900">
-                          {membro.nome}
-                          {membro.apelido && <span className="ml-1.5 font-normal text-slate-400 text-sm">"{membro.apelido}"</span>}
-                        </p>
-                        <p className="text-sm text-slate-600">
-                          {calcularIdade(membro.data_nascimento)}{' '}
-                          {tr('anos', 'años', 'years')}
-                        </p>
-                        {membro.profissao && <p className="text-xs text-slate-500">{membro.profissao}</p>}
-                      </div>
-                    </div>
-                    <Cake className="w-6 h-6 text-pink-500 flex-shrink-0" />
-                  </div>
-                  <div className="flex gap-2">
-                    <button onClick={e => { e.stopPropagation(); abrirWhatsApp(membro.telefone, membro.nome); }}
-                      className="flex-1 bg-green-600 text-white px-3 py-2 rounded-lg hover:bg-green-700 text-sm font-medium flex items-center justify-center gap-1">
-                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
-                      WhatsApp
-                    </button>
-                    <button onClick={e => { e.stopPropagation(); ligarPara(membro.telefone); }}
-                      className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                      <Phone className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+            <div className="order-4 flex w-full rounded-lg border border-slate-300 bg-white p-1 sm:order-1 sm:w-auto">
+              {([
+                { id: 'lista', rotulo: tr('Pessoas', 'Personas', 'People') },
+                { id: 'familia', rotulo: tr('Famílias', 'Familias', 'Families') },
+                { id: 'tabela', rotulo: tr('Tabela', 'Tabla', 'Table') },
+              ] as const).map(({ id, rotulo }) => (
+                <button
+                  key={id}
+                  onClick={() => setVisao(id)}
+                  aria-pressed={visao === id}
+                  className={`min-h-9 flex-1 rounded-md px-4 text-sm font-medium ${
+                    visao === id ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {rotulo}
+                </button>
               ))}
             </div>
           </div>
-        )}
 
-        {/* Stats */}
-        <details className="group bg-white rounded-xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
-          <summary className="cursor-pointer select-none list-none px-6 py-3 flex items-center justify-between hover:bg-slate-50">
-            <span className="font-semibold text-slate-900 flex items-center gap-2">
-              <Users className="w-4 h-4 text-slate-500" />{' '}
-              {tr('Estatísticas', 'Estadísticas', 'Statistics')}
-            </span>
-            <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 p-4 pt-1">
-            {[
-              { label: tr('Total', 'Total', 'Total'), val: membros.filter(m => !m.is_teste).length, cor: 'bg-white border-slate-200', text: 'text-slate-900', sub: 'text-slate-500', icone: <Users className="w-3.5 h-3.5" /> },
-              { label: tr('Ativos', 'Activos', 'Active'), val: membros.filter(m => !m.is_teste && m.status_membro === 'ativo').length, cor: 'bg-green-50 border-green-200', text: 'text-green-900', sub: 'text-green-600', icone: <Church className="w-3.5 h-3.5" /> },
-              { label: tr('Aniv. Hoje', 'Cumpl. Hoy', 'Birthdays Today'), val: aniversariantesHoje.length, cor: 'bg-pink-50 border-pink-200', text: 'text-pink-900', sub: 'text-pink-600', icone: <Cake className="w-3.5 h-3.5" /> },
-              { label: tr('Este Mês', 'Este Mes', 'This Month'), val: membros.filter(m => !m.is_teste && ehAniversarioNesteMes(m.data_nascimento)).length, cor: 'bg-blue-50 border-blue-200', text: 'text-blue-900', sub: 'text-blue-600', icone: <Calendar className="w-3.5 h-3.5" /> },
-              { label: tr('Batizados', 'Bautizados', 'Baptized'), val: membros.filter(m => !m.is_teste && m.batizado).length, cor: 'bg-indigo-50 border-indigo-200', text: 'text-indigo-900', sub: 'text-indigo-600', icone: <Church className="w-3.5 h-3.5" /> },
-              { label: tr('Grupos', 'Grupos', 'Groups'), val: gruposUnicos.length, cor: 'bg-amber-50 border-amber-200', text: 'text-amber-900', sub: 'text-amber-600', icone: <Home className="w-3.5 h-3.5" /> },
-            ].map(stat => (
-              <div key={stat.label} className={`rounded-lg border p-4 ${stat.cor}`}>
-                <p className={`text-xs flex items-center gap-1 mb-1 ${stat.sub}`}>{stat.icone}{stat.label}</p>
-                <p className={`text-2xl font-bold ${stat.text}`}>{stat.val}</p>
+          {visao !== 'familia' && (
+            <>
+              <div className="flex gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="search"
+                    value={filtroTexto}
+                    onChange={e => setFiltroTexto(e.target.value)}
+                    placeholder={tr('Buscar por nome, telefone, bairro...', 'Buscar por nombre, teléfono, barrio...', 'Search by name, phone, neighborhood...')}
+                    aria-label={tr('Buscar membro', 'Buscar miembro', 'Search member')}
+                    className="min-h-11 w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3 focus:border-transparent focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <button
+                  onClick={() => setFiltrosExpandidos(!filtrosExpandidos)}
+                  aria-expanded={filtrosExpandidos}
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium ${
+                    filtrosAtivos > 0 ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <Filter className="h-4 w-4" />
+                  {tr('Filtros', 'Filtros', 'Filters')}
+                  {filtrosAtivos > 0 && ` (${filtrosAtivos})`}
+                </button>
               </div>
-            ))}
-          </div>
-        </details>
 
-        {/* Filtros */}
-        {visao !== 'familia' && (
-          <details className="group bg-white rounded-xl shadow-sm border border-slate-200 mb-6 overflow-hidden">
-            <summary className="cursor-pointer select-none list-none px-6 py-3 flex items-center justify-between hover:bg-slate-50">
-              <span className="font-semibold text-slate-900 flex items-center gap-2">
-                <Filter className="w-4 h-4 text-slate-500" />{' '}
-                {tr('Filtros', 'Filtros', 'Filters')}
-              </span>
-              <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" />
-            </summary>
-            <div className="px-6 pb-6 pt-1">
-            <div className="flex items-center justify-end mb-3">
-              <button onClick={() => setFiltrosExpandidos(!filtrosExpandidos)} className="text-sm text-blue-600 hover:text-blue-800 font-medium">
-                {filtrosExpandidos
-                  ? tr('Menos filtros ▲', 'Menos filtros ▲', 'Fewer filters ▲')
-                  : tr('Mais filtros ▼', 'Más filtros ▼', 'More filters ▼')}
-              </button>
-            </div>
-            <div className="space-y-3">
-              {/* Busca geral — agora inclui bairro, profissão, grupo */}
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-                <input type="text" placeholder={tr(
-                  'Buscar por nome, email, telefone, bairro, profissão, grupo familiar...',
-                  'Buscar por nombre, correo, teléfono, barrio, profesión o grupo familiar...',
-                  'Search by name, email, phone, neighborhood, profession, or family group...'
-                )}
-                  value={filtroTexto} onChange={e => setFiltroTexto(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
-              </div>
-              <div className="grid sm:grid-cols-3 gap-3">
-                <select value={filtroStatus} onChange={e => setFiltroStatus(e.target.value as FiltroStatus)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                  <option value="todos">{tr('Todos os Status', 'Todos los estados', 'All statuses')}</option>
-                  <option value="ativo">{tr('Ativos', 'Activos', 'Active')}</option>
-                  <option value="visitante">{tr('Visitantes', 'Visitantes', 'Visitors')}</option>
-                  <option value="congregado">{tr('Congregados', 'Congregantes', 'Congregants')}</option>
-                  <option value="afastado">{tr('Afastados', 'Alejados', 'Away')}</option>
-                  <option value="mudou_se">{tr('Mudaram-se', 'Se mudaron', 'Moved away')}</option>
-                  <option value="falecido">{tr('Falecidos', 'Fallecidos', 'Deceased')}</option>
-                </select>
-                <select value={filtroAniversario} onChange={e => setFiltroAniversario(e.target.value as FiltroAniversario)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                  <option value="todos">{tr('Todos os Aniversários', 'Todos los cumpleaños', 'All birthdays')}</option>
-                  <option value="hoje">{tr('Hoje', 'Hoy', 'Today')}</option>
-                  <option value="proximos7dias">{tr('Próximos 7 dias', 'Próximos 7 días', 'Next 7 days')}</option>
-                  <option value="mes">{tr('Este mês', 'Este mes', 'This month')}</option>
-                </select>
-                <label className="flex items-center gap-2 px-4 py-2 bg-slate-50 border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-100">
-                  <input type="checkbox" checked={mostrarInativos} onChange={e => setMostrarInativos(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 text-blue-600" />
-                  <span className="text-sm text-slate-700 font-medium whitespace-nowrap">
-                    {tr('Mostrar inativos', 'Mostrar inactivos', 'Show inactive')}
-                  </span>
-                </label>
-              </div>
               {filtrosExpandidos && (
-                <div className="grid sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+                <div className="mt-2 grid gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                  <select value={filtroStatus} onChange={e => setFiltroStatus(e.target.value as FiltroStatus)}
+                    className="min-w-0 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <option value="todos">{tr('Todos os Status', 'Todos los estados', 'All statuses')}</option>
+                    <option value="ativo">{tr('Ativos', 'Activos', 'Active')}</option>
+                    <option value="visitante">{tr('Visitantes', 'Visitantes', 'Visitors')}</option>
+                    <option value="congregado">{tr('Congregados', 'Congregantes', 'Congregants')}</option>
+                    <option value="afastado">{tr('Afastados', 'Alejados', 'Away')}</option>
+                    <option value="mudou_se">{tr('Mudaram-se', 'Se mudaron', 'Moved away')}</option>
+                    <option value="falecido">{tr('Falecidos', 'Fallecidos', 'Deceased')}</option>
+                  </select>
+                  <select value={filtroAniversario} onChange={e => setFiltroAniversario(e.target.value as FiltroAniversario)}
+                    className="min-w-0 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <option value="todos">{tr('Todos os Aniversários', 'Todos los cumpleaños', 'All birthdays')}</option>
+                    <option value="hoje">{tr('Hoje', 'Hoy', 'Today')}</option>
+                    <option value="proximos7dias">{tr('Próximos 7 dias', 'Próximos 7 días', 'Next 7 days')}</option>
+                    <option value="mes">{tr('Este mês', 'Este mes', 'This month')}</option>
+                  </select>
+                  <label className="flex items-center gap-2 px-4 py-2 bg-slate-50 border border-slate-300 rounded-lg cursor-pointer hover:bg-slate-100">
+                    <input type="checkbox" checked={mostrarInativos} onChange={e => setMostrarInativos(e.target.checked)}
+                      className="w-4 h-4 rounded border-slate-300 text-blue-600" />
+                    <span className="text-sm text-slate-700 font-medium whitespace-nowrap">
+                      {tr('Mostrar inativos', 'Mostrar inactivos', 'Show inactive')}
+                    </span>
+                  </label>
                   <select value={filtroBatismo} onChange={e => setFiltroBatismo(e.target.value as FiltroBatismo)}
-                    className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    className="min-w-0 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                     <option value="todos">{tr('Batismo: Todos', 'Bautismo: Todos', 'Baptism: All')}</option>
                     <option value="batizado">{tr('Batizados', 'Bautizados', 'Baptized')}</option>
                     <option value="nao_batizado">{tr('Não batizados', 'No bautizados', 'Not baptized')}</option>
                   </select>
                   <select value={filtroGrupo} onChange={e => setFiltroGrupo(e.target.value)}
-                    className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    className="min-w-0 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                     <option value="todos">{tr('Todos os grupos', 'Todos los grupos', 'All groups')}</option>
                     {gruposUnicos.map(g => <option key={g} value={g}>{g}</option>)}
                   </select>
@@ -1224,7 +1052,7 @@ export default function PastorarMembrosPage() {
                       className="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
                   </div>
                   <select value={filtroFaixaEtaria} onChange={e => setFiltroFaixaEtaria(e.target.value as FiltroFaixaEtaria)}
-                    className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    className="min-w-0 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                     <option value="todos">{tr('Todas as idades', 'Todas las edades', 'All ages')}</option>
                     <option value="ate_10">{tr('Até 10 anos', 'Hasta 10 años', 'Up to 10 years')}</option>
                     <option value="11_18">{tr('11 a 18 anos', '11 a 18 años', '11 to 18 years')}</option>
@@ -1233,7 +1061,7 @@ export default function PastorarMembrosPage() {
                     <option value="60_mais">{tr('60 anos ou mais', '60 años o más', '60 years or more')}</option>
                   </select>
                   <select value={filtroEstadoCivil} onChange={e => setFiltroEstadoCivil(e.target.value as FiltroEstadoCivil)}
-                    className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    className="min-w-0 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                     <option value="todos">{tr('Estado Civil: Todos', 'Estado Civil: Todos', 'Marital Status: All')}</option>
                     <option value="solteiro">{tr('Solteiro(a)', 'Soltero(a)', 'Single')}</option>
                     <option value="casado">{tr('Casado(a)', 'Casado(a)', 'Married')}</option>
@@ -1242,69 +1070,66 @@ export default function PastorarMembrosPage() {
                     <option value="viuvo">{tr('Viúvo(a)', 'Viudo(a)', 'Widowed')}</option>
                   </select>
                   <select value={filtroSexo} onChange={e => setFiltroSexo(e.target.value as FiltroSexo)}
-                    className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    className="min-w-0 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                     <option value="todos">{tr('Sexo: Todos', 'Sexo: Todos', 'Sex: All')}</option>
                     <option value="M">{tr('Masculino', 'Masculino', 'Male')}</option>
                     <option value="F">{tr('Feminino', 'Femenino', 'Female')}</option>
                   </select>
                   <select value={filtroCargo} onChange={e => setFiltroCargo(e.target.value)}
-                    className="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    className="min-w-0 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
                     <option value="todos">{tr('Função: Todas', 'Función: Todas', 'Role: All')}</option>
                     {cargosUnicos.map(c => (
                       <option key={c} value={c}>{getCargoLabelLocalized(c as CargoTipo)}</option>
                     ))}
                   </select>
+                  <button
+                    onClick={limparFiltros}
+                    disabled={filtrosAtivos === 0}
+                    className="min-h-11 rounded-lg px-3 py-2 font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40"
+                  >
+                    {tr('Limpar filtros', 'Limpiar filtros', 'Clear filters')}
+                  </button>
                 </div>
               )}
-            </div>
-            </div>
-          </details>
+
+              <p className="mb-3 mt-2 px-1 text-sm text-slate-500">
+                {filtrosAtivos > 0 || filtroTexto
+                  ? tr(`${totalListado} encontrados`, `${totalListado} encontrados`, `${totalListado} found`)
+                  : [
+                      `${semTestes.length} ${tr('cadastros', 'registros', 'records')}`,
+                      `${semTestes.filter(m => m.status_membro === 'ativo').length} ${tr('ativos', 'activos', 'active')}`,
+                      `${semTestes.filter(m => m.batizado).length} ${tr('batizados', 'bautizados', 'baptized')}`,
+                      `${semTestes.filter(m => ehAniversarioNesteMes(m.data_nascimento)).length} ${tr('aniversários no mês', 'cumpleaños en el mes', 'birthdays this month')}`,
+                    ].join(' · ')}
+              </p>
+
+              {aniversariantesHoje.length > 0 && filtroAniversario !== 'hoje' && (
+                <button
+                  onClick={() => { setVisao('lista'); setFiltroAniversario('hoje'); }}
+                  className="mb-3 flex w-full items-center gap-2 rounded-lg border border-pink-300 bg-pink-50 px-3 py-2.5 text-left text-sm text-pink-900 hover:bg-pink-100"
+                >
+                  <Cake className="h-4 w-4 shrink-0 text-pink-600" />
+                  <span className="min-w-0 truncate">
+                    <strong>{tr('Aniversário hoje:', 'Cumpleaños hoy:', 'Birthday today:')}</strong>{' '}
+                    {aniversariantesHoje.map(m => m.nome).join(', ')}
+                  </span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        {mensagem && (
+          <div className={`mb-3 flex items-center justify-between rounded-lg border p-3 text-sm ${mensagem.includes('sucesso') ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
+            <span>{mensagem}</span>
+            <button onClick={() => setMensagem('')} className="px-2" aria-label={tr('Fechar mensagem', 'Cerrar mensaje', 'Close message')}>✕</button>
+          </div>
         )}
 
-        {/* Lista / Famílias */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="bg-gradient-to-r from-blue-600 to-blue-500 px-6 py-4 flex items-center justify-between">
-            <h3 className="text-xl font-bold text-white flex items-center gap-2">
-              <Users className="w-6 h-6" />
-              {visao === 'familia'
-                ? tr('Famílias', 'Familias', 'Families')
-                : tr('Membros', 'Miembros', 'Members')}
-              {visao !== 'familia' && (
-                <span className="ml-2 text-sm font-normal bg-white/20 px-3 py-1 rounded-full">{membrosFiltrados.filter(m => !m.is_teste).length}</span>
-              )}
-            </h3>
-            <div className="flex items-center bg-white/20 rounded-lg p-1 gap-1">
-              <button onClick={() => setVisao('lista')}
-                className={`px-3 py-1.5 rounded text-sm font-medium transition-colors flex items-center gap-1.5 ${visao === 'lista' ? 'bg-white text-blue-700' : 'text-white hover:bg-white/10'}`}>
-                <LayoutList className="w-4 h-4" /> {tr('Lista', 'Lista', 'List')}
-              </button>
-              <button onClick={() => setVisao('tabela')}
-                className={`px-3 py-1.5 rounded text-sm font-medium transition-colors flex items-center gap-1.5 ${visao === 'tabela' ? 'bg-white text-blue-700' : 'text-white hover:bg-white/10'}`}>
-                <Table2 className="w-4 h-4" /> {tr('Tabela', 'Tabla', 'Table')}
-              </button>
-              <button onClick={() => setVisao('familia')}
-                className={`px-3 py-1.5 rounded text-sm font-medium transition-colors flex items-center gap-1.5 ${visao === 'familia' ? 'bg-white text-blue-700' : 'text-white hover:bg-white/10'}`}>
-                <Users className="w-4 h-4" /> {tr('Famílias', 'Familias', 'Families')}
-              </button>
-            </div>
-          </div>
-
-          <div className="p-6">
-            {visao === 'familia' ? (
-              <FamiliaView podeEditar={permissoes.podePastorearMembros} />
-            ) : loading ? (
-              <div className="text-center py-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-700 mx-auto" />
-                <p className="mt-2 text-slate-600">
-                  {tr('Carregando membros...', 'Cargando miembros...', 'Loading members...')}
-                </p>
-              </div>
-            ) : membrosFiltrados.length === 0 ? (
-              <div className="text-center py-8 text-slate-500">
-                <Search className="w-12 h-12 mx-auto mb-2 text-slate-400" />
-                <p>{tr('Nenhum membro encontrado', 'No se encontraron miembros', 'No members found')}</p>
-              </div>
-            ) : visao === 'tabela' ? (
+        {visao === 'familia' ? (
+          <FamiliaView podeEditar={permissoes.podePastorearMembros} />
+        ) : visao === 'tabela' ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-2">
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -1330,7 +1155,7 @@ export default function PastorarMembrosPage() {
                       return (
                         <tr
                           key={membro.id}
-                          onClick={() => setMembroSelecionadoId(membro.id)}
+                          onClick={() => { setVisao('lista'); abrirMembro(membro.id); }}
                           className={`border-b border-slate-100 cursor-pointer transition-colors ${
                             !membro.ativo ? 'opacity-50' : ''
                           } ${
@@ -1407,7 +1232,7 @@ export default function PastorarMembrosPage() {
                                 title="WhatsApp"
                                 className="p-1.5 rounded text-green-600 hover:bg-green-100 disabled:opacity-30 disabled:cursor-not-allowed"
                               >
-                                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
+                                <IconeWhatsApp className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 onClick={e => { e.stopPropagation(); ligarPara(membro.telefone); }}
@@ -1439,215 +1264,106 @@ export default function PastorarMembrosPage() {
                   </tbody>
                 </table>
               </div>
-            ) : (
-              <div className="space-y-4">
-                {membrosFiltrados.map(membro => {
-                  const idade = calcularIdade(membro.data_nascimento);
-                  const ehMembroCargo = membro.cargo === 'membro';
-                  const temAlerta = membro.situacao_saude || membro.observacoes || ehAniversarioProximos7Dias(membro.data_nascimento);
-                  const ehDuplicata = duplicatasIds.has(membro.id);
-                  const endereco = enderecoResumido(membro);
-                  const faltando = camposIncompletos(membro);
-                  const cadastroIncompleto = faltando.length > 0;
-
-                  return (
-                    <div key={membro.id}
-                      onClick={() => setMembroSelecionadoId(membro.id)}
-                      className={`border-2 rounded-lg p-4 transition-all hover:shadow-md cursor-pointer ${
-                        !membro.ativo ? 'opacity-60' :
-                        ehAniversarioHoje(membro.data_nascimento) ? 'border-pink-300 bg-pink-50' :
-                        cadastroIncompleto ? 'border-orange-300 bg-orange-50/50' :
-                        temAlerta ? 'border-amber-300 bg-amber-50/30' :
-                        'border-slate-200 hover:border-blue-300'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex items-start gap-3 flex-1 min-w-0">
-                          {/* Avatar */}
-                          <MembroAvatar nome={membro.nome} fotoUrl={membro.foto_url} />
-
-                          <div className="flex-1 min-w-0">
-                            {/* Nome e badges */}
-                            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                              <h4 className="text-lg font-bold text-slate-900">
-                                {membro.nome}
-                                {membro.apelido && <span className="ml-1.5 text-base font-normal text-slate-400">"{membro.apelido}"</span>}
-                              </h4>
-                              {membro.sexo && <span className="text-xs text-slate-500">{membro.sexo === 'M' ? '♂' : '♀'}</span>}
-                              {ehAniversarioHoje(membro.data_nascimento) && (
-                                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-pink-100 text-pink-800 border border-pink-300 flex items-center gap-1">
-                                  <Cake className="w-3 h-3" /> {tr('Aniversário', 'Cumpleaños', 'Birthday')}
-                                </span>
-                              )}
-                              {!ehMembroCargo && (
-                                <span className={`px-2 py-0.5 rounded text-xs font-semibold ${getCargoCor(membro.cargo as CargoTipo)}`}>
-                                  {getCargoLabelLocalized(membro.cargo as CargoTipo)}
-                                </span>
-                              )}
-                              <span className={`px-2 py-0.5 rounded-full text-xs font-semibold border ${getStatusCor(membro.status_membro)}`}>
-                                {getStatusLabel(membro.status_membro)}
-                              </span>
-                              {membro.classificacao_membro && (() => {
-                                const classBadge: Record<string, { label: string; cls: string }> = {
-                                  comungante: { label: tr('Comungante', 'Comulgante', 'Communicant'), cls: 'bg-purple-100 text-purple-800' },
-                                  nao_comungante: { label: tr('Não comungante', 'No comulgante', 'Non-communicant'), cls: 'bg-sky-100 text-sky-800' },
-                                  aderente_comungante: { label: tr('Aderente comungante', 'Adherente comulgante', 'Adherent communicant'), cls: 'bg-teal-100 text-teal-800' },
-                                  aderente_nao_comungante: { label: tr('Aderente', 'Adherente', 'Adherent'), cls: 'bg-slate-100 text-slate-600' },
-                                };
-                                const b = classBadge[membro.classificacao_membro];
-                                return b ? <span className={`px-2 py-0.5 rounded text-xs font-semibold ${b.cls}`}>{b.label}</span> : null;
-                              })()}
-                              {membro.batizado && (
-                                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">
-                                  {tr('Batizado', 'Bautizado', 'Baptized')}
-                                </span>
-                              )}
-                              {cadastroIncompleto && (
-                                <span
-                                  className="px-2 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 border border-orange-300 flex items-center gap-1"
-                                  title={`${tr('Faltando:', 'Falta:', 'Missing:')} ${faltando.join(', ')}`}
-                                >
-                                  <AlertCircle className="w-3 h-3" />
-                                  {tr('Cadastro incompleto', 'Registro incompleto', 'Incomplete data')}
-                                </span>
-                              )}
-                              {membro.is_teste && (
-                                <span className="px-2 py-0.5 rounded text-xs font-semibold bg-slate-200 text-slate-600 border border-slate-300">
-                                  TESTE
-                                </span>
-                              )}
-                              {ehDuplicata && permissoes.isSuperAdmin && (
-                                <span
-                                  className="px-2 py-0.5 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800 border border-yellow-300 flex items-center gap-1"
-                                  title={tr('Nome, telefone ou e-mail semelhante a outro cadastro', 'Posible duplicado', 'Possible duplicate')}
-                                >
-                                  <AlertCircle className="w-3 h-3" />
-                                  {tr('Possível duplicata', 'Posible duplicado', 'Possible duplicate')}
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Alertas */}
-                            {temAlerta && (
-                              <div className="mb-2 space-y-1.5">
-                                {ehAniversarioProximos7Dias(membro.data_nascimento) && !ehAniversarioHoje(membro.data_nascimento) && (
-                                  <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg px-2 py-1.5">
-                                    <Cake className="w-4 h-4 text-blue-600 flex-shrink-0" />
-                                    <span className="text-xs text-blue-800">
-                                      {tr('Aniversário próximo:', 'Próximo cumpleaños:', 'Upcoming birthday:')} {formatarData(membro.data_nascimento)}
-                                    </span>
-                                  </div>
-                                )}
-                                {membro.situacao_saude && (
-                                  <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-lg px-2 py-1.5">
-                                    <Heart className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
-                                    <p className="text-xs text-red-800 line-clamp-1"><strong>{tr('Saúde:', 'Salud:', 'Health:')}</strong> {membro.situacao_saude}</p>
-                                  </div>
-                                )}
-                                {membro.observacoes && (
-                                  <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1.5">
-                                    <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" />
-                                    <p className="text-xs text-amber-800 line-clamp-1"><strong>{tr('Obs:', 'Obs.:', 'Notes:')}</strong> {membro.observacoes}</p>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                            {/* Informações enriquecidas */}
-                            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1 text-sm text-slate-600">
-                              {membro.data_nascimento && (
-                                <div className="flex items-center gap-1.5">
-                                  <Calendar className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                                  <span>{formatarData(membro.data_nascimento)} ({idade} {tr('anos', 'años', 'years')})</span>
-                                </div>
-                              )}
-                              {membro.telefone && (
-                                <div className="flex items-center gap-1.5">
-                                  <Phone className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                                  <span>{formatPhoneNumber(membro.telefone)}</span>
-                                </div>
-                              )}
-                              {membro.email && (
-                                <div className="flex items-center gap-1.5">
-                                  <Mail className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                                  <span className="truncate">{membro.email}</span>
-                                </div>
-                              )}
-                              {membro.profissao && (
-                                <div className="flex items-center gap-1.5">
-                                  <Briefcase className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                                  <span>{membro.profissao}</span>
-                                </div>
-                              )}
-                              {membro.grupo_familiar_nome && (
-                                <div className="flex items-center gap-1.5">
-                                  <Home className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                                  <span className="truncate">{tr('Grupo:', 'Grupo:', 'Group:')} {membro.grupo_familiar_nome}</span>
-                                </div>
-                              )}
-                              {endereco && (
-                                <div className="flex items-center gap-1.5 sm:col-span-2">
-                                  <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
-                                  <span className="truncate">{endereco}</span>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Cursos de discipulado */}
-                            {membro.cursos_discipulado && membro.cursos_discipulado.length > 0 && (
-                              <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                                <BookOpen className="w-3.5 h-3.5 text-slate-400" />
-                                {membro.cursos_discipulado.map(c => (
-                                  <span key={c} className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs bg-purple-50 text-purple-700 border border-purple-200">
-                                    <svg className="w-2.5 h-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
-                                    {CURSOS_DISCIPULADO[c.toLowerCase()] ?? c}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-
-                        </div>
-
-                        {/* Ações */}
-                        <div className="flex flex-col gap-2 flex-shrink-0">
-                          <button onClick={e => { e.stopPropagation(); abrirWhatsApp(membro.telefone, membro.nome); }} disabled={!membro.telefone}
-                            className="px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium flex items-center gap-1.5 justify-center">
-                            <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg>
-                            WhatsApp
-                          </button>
-                          <button onClick={e => { e.stopPropagation(); ligarPara(membro.telefone); }} disabled={!membro.telefone}
-                            className="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium flex items-center gap-1.5 justify-center">
-                            <Phone className="w-3.5 h-3.5" /> {tr('Ligar', 'Llamar', 'Call')}
-                          </button>
-                          <button onClick={e => { e.stopPropagation(); setMembroSelecionadoId(membro.id); }}
-                            className="px-3 py-2 bg-slate-600 text-white rounded-lg hover:bg-slate-700 text-xs font-medium">
-                            {tr('Detalhes', 'Detalles', 'Details')}
-                          </button>
-                          <button onClick={e => { e.stopPropagation(); pedirCadastro(membro); }}
-                            className="px-3 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-xs font-medium flex items-center gap-1.5 justify-center">
-                            <Send className="w-3.5 h-3.5" /> {tr('Pedir cadastro', 'Pedir registro', 'Request data')}
-                          </button>
-                          <button onClick={e => { e.stopPropagation(); copiarLinkCadastro(membro); }}
-                            className="px-3 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 text-xs font-medium flex items-center gap-1.5 justify-center">
-                            <Copy className="w-3.5 h-3.5" /> {tr('Copiar link', 'Copiar enlace', 'Copy link')}
-                          </button>
-                          {permissoes.podeGerenciarUsuarios && (
-                            <button onClick={e => { e.stopPropagation(); excluirMembro(membro); }}
-                              className="px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 text-xs font-medium">
-                              {tr('Excluir', 'Eliminar', 'Delete')}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
-        </div>
-        </>
+        ) : (
+          <div className="lg:flex lg:items-start lg:gap-5">
+            <div className={`${fichaAberta ? 'hidden lg:block' : ''} overflow-hidden rounded-xl border border-slate-200 bg-white lg:sticky lg:top-[5.5rem] lg:max-h-[calc(100svh-6.5rem)] lg:w-80 lg:shrink-0 lg:overflow-y-auto`}>
+              {loading && membros.length === 0 ? (
+                <p className="px-4 py-8 text-center text-sm text-slate-500">
+                  {tr('Carregando membros...', 'Cargando miembros...', 'Loading members...')}
+                </p>
+              ) : membrosFiltrados.length === 0 ? (
+                <p className="px-4 py-8 text-center text-sm text-slate-500">
+                  {tr('Nenhum membro encontrado', 'No se encontraron miembros', 'No members found')}
+                </p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {membrosFiltrados.map(m => {
+                    const idade = calcularIdade(m.data_nascimento);
+                    const faltando = camposIncompletos(m);
+                    const selecionado = m.id === membroSelecionadoId;
+                    return (
+                      <li
+                        key={m.id}
+                        className={`flex items-center ${selecionado ? 'bg-blue-50 shadow-[inset_4px_0_0_#2563eb]' : 'hover:bg-slate-50'}`}
+                      >
+                        <button
+                          onClick={() => abrirMembro(m.id)}
+                          aria-current={selecionado ? 'true' : undefined}
+                          className={`flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 text-left ${!m.ativo ? 'opacity-60' : ''}`}
+                        >
+                          <MembroAvatar nome={m.nome} fotoUrl={m.foto_url} size="sm" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-base font-medium text-slate-900 lg:text-sm">{m.nome}</span>
+                            <span className="flex items-center gap-1 text-xs text-slate-500">
+                              <span className="truncate">
+                                {[
+                                  getStatusLabel(m.status_membro),
+                                  m.cargo && m.cargo !== 'membro' && m.cargo !== m.status_membro ? getCargoLabelLocalized(m.cargo as CargoTipo) : null,
+                                  idade !== null ? `${idade} ${tr('anos', 'años', 'yrs')}` : null,
+                                  !m.ativo ? tr('Inativo', 'Inactivo', 'Inactive') : null,
+                                  m.is_teste ? 'TESTE' : null,
+                                ].filter(Boolean).join(' · ')}
+                              </span>
+                              {ehAniversarioProximos7Dias(m.data_nascimento) && (
+                                <span title={tr('Aniversário nos próximos dias', 'Cumpleaños en los próximos días', 'Birthday coming up')}>
+                                  <Cake className="h-3.5 w-3.5 text-pink-600" />
+                                </span>
+                              )}
+                              {m.situacao_saude && (
+                                <span title={`${tr('Saúde:', 'Salud:', 'Health:')} ${m.situacao_saude}`}>
+                                  <Heart className="h-3.5 w-3.5 text-red-600" />
+                                </span>
+                              )}
+                              {faltando.length > 0 && (
+                                <span title={`${tr('Falta no cadastro:', 'Falta en el registro:', 'Missing:')} ${faltando.join(', ')}`}>
+                                  <AlertCircle className="h-3.5 w-3.5 text-orange-500" />
+                                </span>
+                              )}
+                              {permissoes.isSuperAdmin && duplicatasIds.has(m.id) && (
+                                <span title={tr('Possível cadastro duplicado', 'Posible duplicado', 'Possible duplicate')}>
+                                  <Copy className="h-3.5 w-3.5 text-yellow-600" />
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                        </button>
+                        {m.telefone && (
+                          <button
+                            onClick={() => abrirWhatsApp(m.telefone, m.nome)}
+                            aria-label={`WhatsApp ${m.nome}`}
+                            title="WhatsApp"
+                            className="flex h-12 w-12 shrink-0 items-center justify-center text-green-600 hover:bg-green-50"
+                          >
+                            <IconeWhatsApp className="h-5 w-5" />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              {membroSelecionadoId ? (
+                <MembroDetalhe
+                  key={membroSelecionadoId}
+                  membroId={membroSelecionadoId}
+                  embutido
+                  membroInicial={membros.find(m => m.id === membroSelecionadoId) ?? null}
+                  pessoasConhecidas={membros}
+                  onVoltar={fecharMembro}
+                  onNavegarMembro={abrirMembro}
+                  onAtualizado={() => void carregarMembros(true)}
+                />
+              ) : (
+                <p className="hidden rounded-xl border border-dashed border-slate-300 py-16 text-center text-slate-500 lg:block">
+                  {tr('Escolha uma pessoa na lista.', 'Elige una persona de la lista.', 'Pick someone from the list.')}
+                </p>
+              )}
+            </div>
+          </div>
         )}
       </main>
     </div>
