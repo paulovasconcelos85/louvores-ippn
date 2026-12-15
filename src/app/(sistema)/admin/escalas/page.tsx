@@ -1,31 +1,28 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useNomeIgreja } from '@/hooks/useNomeIgreja';
 import { supabase } from '@/lib/supabase';
+import { carregarPessoasDasEscalas } from '@/lib/escalas-client';
 import { getStoredChurchId } from '@/lib/church-utils';
 import { mensagemErroAoSalvar } from '@/lib/erro-banco';
 import { getIntlLocale } from '@/i18n/config';
-import { modeloLiturgicoInicial } from '@/lib/modelo-liturgico';
 import { useLocale } from '@/i18n/provider';
 import {
   Calendar,
   Clock,
-  Music,
   Users,
   Plus,
   Edit2,
   Trash2,
   FileEdit,
   CheckCircle2,
-  AlertCircle,
   Loader2,
   PartyPopper,
   MessageCircle,
-  Link as LinkIcon,
   Image as ImageIcon,
 } from 'lucide-react';
 
@@ -54,13 +51,7 @@ interface EscalaFuncao {
   };
   pessoas: {
     nome: string;
-    email: string | null;
   };
-}
-
-interface Culto {
-  'Culto nr.': number;
-  'Dia': string | null;
 }
 
 // 🎵 CATEGORIAS APENAS PARA LOUVOR E TÉCNICA
@@ -108,11 +99,6 @@ export default function EscalasPage() {
   const [observacoes, setObservacoes] = useState('');
   const [status, setStatus] = useState<'rascunho' | 'publicada' | 'concluida'>('rascunho');
   
-  const [cultosDisponiveis, setCultosDisponiveis] = useState<Culto[]>([]);
-  const [cultoSelecionado, setCultoSelecionado] = useState<number | null>(null);
-  const [criarNovoCulto, setcriarNovoCulto] = useState(true);
-  const [buscandoCultos, setBuscandoCultos] = useState(false);
-  const [debugInfo, setDebugInfo] = useState('');
 
   const totalLoading = authLoading || permLoading;
   const tipoCultoLabels = useMemo(
@@ -138,10 +124,6 @@ export default function EscalasPage() {
         day: '2-digit',
         month: 'short',
       }),
-    [intlLocale]
-  );
-  const formatarDataCompleta = useCallback(
-    (value: string) => new Date(value + 'T00:00:00').toLocaleDateString(intlLocale),
     [intlLocale]
   );
   const formatarDataLonga = useCallback(
@@ -226,14 +208,11 @@ export default function EscalasPage() {
             id,
             ordem,
             confirmado,
+            pessoa_id,
             tags_funcoes (
               nome,
               categoria,
               cor
-            ),
-            pessoas (
-              nome,
-              email
             )
           )
         `)
@@ -271,14 +250,17 @@ export default function EscalasPage() {
       const { data, error } = await query;
 
       if (error) throw error;
-      // Funções sempre são criadas com pessoa; uma sem pessoa não tem o que exibir.
+      // Nome vem pela função que só devolve o necessário; sem pessoa, nada a exibir.
+      const lista = data || [];
+      const pessoas = await carregarPessoasDasEscalas(lista.flatMap((e) => (e.escalas_funcoes || []).map((f) => f.pessoa_id)));
       setEscalas(
-        (data || []).map((escala) => ({
+        lista.map((escala) => ({
           ...escala,
           status: escala.status as Escala['status'],
-          escalas_funcoes: (escala.escalas_funcoes || []).filter(
-            (f): f is typeof f & { pessoas: EscalaFuncao['pessoas'] } => Boolean(f.pessoas)
-          ),
+          escalas_funcoes: (escala.escalas_funcoes || []).flatMap((f) => {
+            const pessoa = f.pessoa_id ? pessoas.get(f.pessoa_id) : undefined;
+            return pessoa ? [{ ...f, pessoas: pessoa }] : [];
+          }),
         }))
       );
     } catch (error: any) {
@@ -290,124 +272,6 @@ export default function EscalasPage() {
     }
   }, [filtroPeriodo, filtroStatus, filtroTipo, tr]);
 
-  const buscarCultosNaData = useCallback(async () => {
-    if (!data) return;
-    
-    setBuscandoCultos(true);
-    setDebugInfo(
-      tr(
-        `Buscando cultos para: ${data}`,
-        `Buscando cultos para: ${data}`,
-        `Searching services for: ${data}`
-      )
-    );
-    
-    try {
-      const igrejaId = getStoredChurchId();
-      if (!igrejaId) {
-        throw new Error(tr('Nenhuma igreja selecionada', 'Ninguna iglesia seleccionada', 'No church selected'));
-      }
-      const { data: cultos, error } = await supabase
-        .from('Louvores IPPN')
-        .select('*')
-        .eq('Dia', data)
-        .eq('igreja_id', igrejaId);
-
-      if (error) {
-        console.error('Erro:', error);
-        setDebugInfo(`${error.message}`);
-        setcriarNovoCulto(true);
-        setCultoSelecionado(null);
-        setBuscandoCultos(false);
-        return;
-      }
-
-      const cultosOrdenados = cultos?.sort((a, b) => b['Culto nr.'] - a['Culto nr.']) || [];
-
-      setCultosDisponiveis(cultosOrdenados);
-      
-      if (cultosOrdenados.length > 0) {
-        setcriarNovoCulto(false);
-        setCultoSelecionado(cultosOrdenados[0]['Culto nr.']);
-        setDebugInfo(
-          tr(
-            `Culto #${cultosOrdenados[0]['Culto nr.']} encontrado - será usado`,
-            `Culto #${cultosOrdenados[0]['Culto nr.']} encontrado - será usado`,
-            `Service #${cultosOrdenados[0]['Culto nr.']} found - it will be used`
-          )
-        );
-      } else {
-        setcriarNovoCulto(true);
-        setCultoSelecionado(null);
-        setDebugInfo(tr('Nenhum culto encontrado - novo será criado', 'No se encontró culto - se creará uno nuevo', 'No service found - a new one will be created'));
-      }
-    } catch (error: any) {
-      console.error('Erro:', error);
-      setDebugInfo(`${error?.message || tr('Erro', 'Error', 'Error')}`);
-      setcriarNovoCulto(true);
-      setCultoSelecionado(null);
-    } finally {
-      setBuscandoCultos(false);
-    }
-  }, [data, tr]);
-
-  const criarCultoAutomaticamente = async (dataEscala: string): Promise<number | null> => {
-    try {
-      const igrejaId = getStoredChurchId();
-      if (!igrejaId) {
-        throw new Error(tr('Nenhuma igreja selecionada', 'Ninguna iglesia seleccionada', 'No church selected'));
-      }
-      const { data: novoCulto, error: errorCulto } = await supabase
-        .from('Louvores IPPN')
-        .insert({ Dia: dataEscala, igreja_id: igrejaId })
-        .select()
-        .single();
-
-      if (errorCulto) throw errorCulto;
-      
-      const cultoId = novoCulto['Culto nr.'];
-
-      // Liturgia inicial: o modelo configurado da igreja ou, sem ele, o modelo padrão no idioma atual.
-      const { data: igreja } = await supabase
-        .from('igrejas')
-        .select('modelo_liturgico_padrao')
-        .eq('id', igrejaId)
-        .maybeSingle();
-      const modeloIgreja = Array.isArray(igreja?.modelo_liturgico_padrao)
-        ? (igreja.modelo_liturgico_padrao as Array<{
-            tipo?: string | null;
-            bloco?: string | null;
-            ordem?: number | null;
-            descricao_padrao?: string | null;
-            descricao_interna_padrao?: string | null;
-          }>)
-        : [];
-      const modelo = modeloIgreja.length > 0 ? modeloIgreja : modeloLiturgicoInicial(locale);
-
-      const modeloPadrao = [...modelo]
-        .sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0))
-        .map((item, index) => ({
-          culto_id: cultoId,
-          ordem: index + 1,
-          tipo: item.tipo || item.bloco || `${tr('Item', 'Elemento', 'Item')} ${index + 1}`,
-          descricao:
-            ('descricao_interna_padrao' in item ? item.descricao_interna_padrao : null) ||
-            item.descricao_padrao ||
-            null,
-          cantico_id: null,
-          tom: null,
-        }));
-
-      await supabase.from('louvor_itens').insert(modeloPadrao);
-      
-      return cultoId;
-    } catch (error) {
-      // Repassa o erro original para handleSalvar mostrar o código e reportar ao Sentry.
-      console.error('Erro ao criar culto:', error);
-      throw error;
-    }
-  };
-
   const abrirModalNova = async () => {
     setCarregandoModal(true);
     setModalAberto(true);
@@ -415,10 +279,6 @@ export default function EscalasPage() {
     setEscalaEditando(null);
     setObservacoes('');
     setStatus('rascunho');
-    setCultosDisponiveis([]);
-    setCultoSelecionado(null);
-    setcriarNovoCulto(true);
-    setDebugInfo('');
     
     try {
       const proximoDomingo = await encontrarProximoDomingoDisponivel();
@@ -452,16 +312,30 @@ export default function EscalasPage() {
     setTipoCulto(escala.tipo_culto || '');
     setObservacoes(escala.observacoes || '');
     setStatus(escala.status);
-    setCultoSelecionado(escala.culto_id);
-    setDebugInfo('');
     setCarregandoModal(false);
     setModalAberto(true);
   };
 
+  // Veio do botão "Nova escala" da central de escalas: abre o formulário já de
+  // cara e, se a pessoa desistir, volta para a central.
+  const veioDaCentralRef = useRef(false);
+  useEffect(() => {
+    if (veioDaCentralRef.current || !user || !permissoes.podeGerenciarEscalas) return;
+    if (new URLSearchParams(window.location.search).get('nova') !== '1') return;
+    veioDaCentralRef.current = true;
+    window.history.replaceState(null, '', '/admin/escalas');
+    void abrirModalNova();
+    // abrirModalNova só depende de dados lidos na hora; rodar uma vez basta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, permissoes.podeGerenciarEscalas]);
+
   const fecharModal = () => {
+    if (veioDaCentralRef.current && !escalaEditando) {
+      router.push('/escalas');
+      return;
+    }
     setModalAberto(false);
     setEscalaEditando(null);
-    setDebugInfo('');
     setCarregandoModal(false);
   };
 
@@ -478,34 +352,6 @@ export default function EscalasPage() {
         throw new Error(tr('Selecione uma igreja antes de salvar a escala', 'Selecciona una iglesia antes de guardar la escala', 'Select a church before saving the schedule'));
       }
 
-      let cultoIdFinal = cultoSelecionado;
-
-      if (criarNovoCulto && !cultoSelecionado) {
-        const { data: verificacao } = await supabase
-          .from('Louvores IPPN')
-          .select('*')
-          .eq('Dia', data)
-          .eq('igreja_id', igrejaId);
-
-        if (verificacao && verificacao.length > 0) {
-          cultoIdFinal = verificacao[0]['Culto nr.'];
-          setMensagem(
-            tr(
-              `Culto #${cultoIdFinal} já existia para esta data, vinculando...`,
-              `El culto #${cultoIdFinal} ya existía para esta fecha, vinculando...`,
-              `Service #${cultoIdFinal} already existed for this date, linking...`
-            )
-          );
-          setMensagemTipo('warning');
-        } else {
-          const novoCultoId = await criarCultoAutomaticamente(data);
-          if (!novoCultoId) {
-            throw new Error(tr('Falha ao criar culto automaticamente', 'Error al crear el culto automáticamente', 'Failed to create service automatically'));
-          }
-          cultoIdFinal = novoCultoId;
-        }
-      }
-
       const dados = {
         titulo,
         data,
@@ -514,7 +360,6 @@ export default function EscalasPage() {
         tipo_culto: tipoCulto,
         observacoes: observacoes || null,
         status,
-        culto_id: cultoIdFinal,
         igreja_id: igrejaId,
         criado_por: user?.id,
         atualizado_em: new Date().toISOString()
@@ -528,28 +373,19 @@ export default function EscalasPage() {
           .eq('igreja_id', igrejaId);
 
         if (error) throw error;
-        setMensagem(cultoIdFinal 
-          ? tr(
-              `Escala atualizada e vinculada ao Culto #${cultoIdFinal}!`,
-              `¡Escala actualizada y vinculada al Culto #${cultoIdFinal}!`,
-              `Schedule updated and linked to Service #${cultoIdFinal}!`
-            )
-          : tr('Escala atualizada com sucesso!', '¡Escala actualizada con éxito!', 'Schedule updated successfully!'));
+        setMensagem(tr('Escala atualizada com sucesso!', '¡Escala actualizada con éxito!', 'Schedule updated successfully!'));
         setMensagemTipo('success');
       } else {
-        const { error } = await supabase
+        const { data: nova, error } = await supabase
           .from('escalas')
-          .insert(dados);
+          .insert(dados)
+          .select('id')
+          .single();
 
         if (error) throw error;
-        setMensagem(cultoIdFinal 
-          ? tr(
-              `Escala criada e vinculada ao Culto #${cultoIdFinal} (com liturgia padrão)!`,
-              `¡Escala creada y vinculada al Culto #${cultoIdFinal} (con liturgia estándar)!`,
-              `Schedule created and linked to Service #${cultoIdFinal} (with default liturgy)!`
-            )
-          : tr('Escala criada com sucesso!', '¡Escala creada con éxito!', 'Schedule created successfully!'));
-        setMensagemTipo('success');
+        // Escala criada: o próximo passo é montar a equipe.
+        router.push(`/admin/escalas/${nova.id}`);
+        return;
       }
 
       fecharModal();
@@ -612,7 +448,6 @@ export default function EscalasPage() {
     let texto = `📅 ${escala.titulo.toUpperCase()}\n`;
     texto += `${tr('DATA', 'FECHA', 'DATE')}: ${dataFormatada.toUpperCase()}\n`;
     texto += `${tr('HORÁRIO', 'HORARIO', 'TIME')}: ${escala.hora_inicio}\n`;
-    if (escala.culto_id) texto += `${tr('CULTO', 'CULTO', 'SERVICE')}: #${escala.culto_id}\n`;
     texto += `\n${'═'.repeat(30)}\n\n`;
 
     // Ordenar categorias
@@ -669,11 +504,6 @@ export default function EscalasPage() {
     }
   }, [carregarEscalas, user, permissoes.podeGerenciarEscalas]);
 
-  useEffect(() => {
-    if (data && modalAberto) {
-      buscarCultosNaData();
-    }
-  }, [buscarCultosNaData, data, modalAberto]);
 
   // 🎯 Filtrar apenas categorias musicais
   const filtrarApenasMusicais = (funcoes: EscalaFuncao[]) => {
@@ -866,15 +696,6 @@ export default function EscalasPage() {
                     </div>
 
                     <div className="p-4 space-y-3">
-                      {escala.culto_id && (
-                        <div className="flex items-center gap-2 text-sm bg-amber-50 border border-amber-200 rounded-lg p-2">
-                          <Music size={16} className="text-amber-600" />
-                          <span className="font-medium text-amber-900">
-                            {tr('Culto', 'Culto', 'Service')} #{escala.culto_id}
-                          </span>
-                        </div>
-                      )}
-
                       {funcoesVisiveis.length > 0 ? (
                         <div className="space-y-2">
                           <div className="flex items-center gap-2 pb-2 border-b border-slate-200">
@@ -1078,92 +899,6 @@ export default function EscalasPage() {
                         disabled={salvando}
                       />
                     </div>
-                  </div>
-
-                  <div className="border-t border-slate-200 pt-4">
-                    <label className="block text-sm font-medium text-slate-700 mb-3 flex items-center gap-2">
-                      <Music size={18} />
-                      {tr('Vínculo com Programação Musical', 'Vínculo con Programación Musical', 'Music Program Link')}
-                    </label>
-
-                    {debugInfo && (
-                      <div className="mb-3 p-2 bg-slate-100 rounded text-xs text-slate-700 font-mono flex items-start gap-2">
-                        <AlertCircle size={14} className="flex-shrink-0 mt-0.5" />
-                        {debugInfo}
-                      </div>
-                    )}
-
-                    {buscandoCultos ? (
-                      <div className="text-center py-4">
-                        <Loader2 className="animate-spin h-6 w-6 text-emerald-700 mx-auto" />
-                        <p className="text-xs text-slate-500 mt-2">
-                          {tr('Buscando cultos...', 'Buscando cultos...', 'Searching services...')}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <label className="flex items-start gap-3 p-3 border-2 border-slate-200 rounded-lg cursor-pointer hover:bg-slate-50 transition-colors">
-                          <input
-                            type="radio"
-                            name="opcaoCulto"
-                            checked={criarNovoCulto}
-                            onChange={() => {
-                              setcriarNovoCulto(true);
-                              setCultoSelecionado(null);
-                            }}
-                            disabled={salvando}
-                            className="mt-1"
-                          />
-                          <div className="flex-1">
-                            <p className="font-medium text-slate-900 flex items-center gap-2">
-                              <Plus size={16} />
-                              {tr('Criar novo culto automaticamente', 'Crear nuevo culto automáticamente', 'Create new service automatically')}
-                            </p>
-                            <p className="text-xs text-slate-600 mt-1">
-                              {tr('Um novo culto será criado com liturgia padrão pré-preenchida', 'Se creará un nuevo culto con liturgia estándar precargada', 'A new service will be created with pre-filled default liturgy')}
-                            </p>
-                          </div>
-                        </label>
-
-                        {cultosDisponiveis.length > 0 && (
-                          <label className="flex items-start gap-3 p-3 border-2 border-emerald-200 rounded-lg cursor-pointer hover:bg-emerald-50 transition-colors">
-                            <input
-                              type="radio"
-                              name="opcaoCulto"
-                              checked={!criarNovoCulto}
-                              onChange={() => {
-                                setcriarNovoCulto(false);
-                                if (cultosDisponiveis.length > 0) {
-                                  setCultoSelecionado(cultosDisponiveis[0]['Culto nr.']);
-                                }
-                              }}
-                              disabled={salvando}
-                              className="mt-1"
-                            />
-                            <div className="flex-1">
-                              <p className="font-medium text-emerald-900 flex items-center gap-2">
-                                <LinkIcon size={16} />
-                                {tr('Vincular a culto existente', 'Vincular a culto existente', 'Link to existing service')} ({cultosDisponiveis.length} {tr(cultosDisponiveis.length > 1 ? 'encontrados' : 'encontrado', cultosDisponiveis.length > 1 ? 'encontrados' : 'encontrado', cultosDisponiveis.length > 1 ? 'found' : 'found')})
-                              </p>
-                              {!criarNovoCulto && (
-                                <select
-                                  value={cultoSelecionado || ''}
-                                  onChange={(e) => setCultoSelecionado(Number(e.target.value))}
-                                  className="mt-2 w-full px-3 py-2 border border-slate-300 rounded text-sm"
-                                  disabled={salvando}
-                                >
-                                  {cultosDisponiveis.map(culto => (
-                                    <option key={culto['Culto nr.']} value={culto['Culto nr.']}>
-                                      {tr('Culto', 'Culto', 'Service')} #{culto['Culto nr.']} - {culto.Dia ? formatarDataCompleta(culto.Dia) : ''}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                            </div>
-                          </label>
-                        )}
-                      </div>
-                    )}
                   </div>
 
                   <div>

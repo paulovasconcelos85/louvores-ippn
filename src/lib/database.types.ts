@@ -612,6 +612,54 @@ export type Database = {
           },
         ]
       }
+      escalas_indisponibilidades: {
+        Row: {
+          criado_em: string
+          criado_por: string | null
+          data_fim: string
+          data_inicio: string
+          id: string
+          igreja_id: string
+          motivo: string | null
+          pessoa_id: string
+        }
+        Insert: {
+          criado_em?: string
+          criado_por?: string | null
+          data_fim: string
+          data_inicio: string
+          id?: string
+          igreja_id: string
+          motivo?: string | null
+          pessoa_id: string
+        }
+        Update: {
+          criado_em?: string
+          criado_por?: string | null
+          data_fim?: string
+          data_inicio?: string
+          id?: string
+          igreja_id?: string
+          motivo?: string | null
+          pessoa_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "escalas_indisponibilidades_igreja_id_fkey"
+            columns: ["igreja_id"]
+            isOneToOne: false
+            referencedRelation: "igrejas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "escalas_indisponibilidades_pessoa_id_fkey"
+            columns: ["pessoa_id"]
+            isOneToOne: false
+            referencedRelation: "pessoas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       eventos: {
         Row: {
           ativo: boolean
@@ -3474,6 +3522,16 @@ export type Database = {
       pode_gerenciar_escalas: {
         Args: { p_igreja_id: string }
         Returns: boolean
+      }
+      pessoas_em_escalas: {
+        Args: { p_ids: string[] }
+        Returns: {
+          apelido: string | null
+          foto_url: string | null
+          id: string
+          nome: string
+          telefone: string | null
+        }[]
       }
       ranking_canticos: {
         Args: { p_ano: number; p_mes?: number }

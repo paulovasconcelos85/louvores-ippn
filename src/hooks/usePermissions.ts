@@ -9,6 +9,7 @@ import {
   podeAcessarAdmin,
   podeGerenciarUsuariosComTags,
   podeGerenciarEscalasComTags,
+  podeVerEscalas,
   podeGerenciarConteudo,
   podeGerenciarCultos,
   podeGerenciarCanticos,
@@ -67,6 +68,7 @@ interface UsePermissionsReturn {
     podeAcessarAdmin: boolean;
     podeGerenciarUsuarios: boolean;
     podeGerenciarEscalas: boolean;
+    podeVerEscalas: boolean;
     podeGerenciarConteudo: boolean;
     podeGerenciarCultos: boolean;
     podeGerenciarCanticos: boolean;
@@ -313,6 +315,7 @@ export function usePermissions(): UsePermissionsReturn {
     podeAcessarAdmin: podeAcessarAdmin(cargo, tags),
     podeGerenciarUsuarios: podeGerenciarUsuariosComTags(cargo, tags, user?.email),
     podeGerenciarEscalas: podeGerenciarEscalasComTags(cargo, tags),
+    podeVerEscalas: podeVerEscalas(cargo, tags),
     podeGerenciarConteudo: podeGerenciarConteudo(cargo, tags),
     podeGerenciarCultos: podeGerenciarCultos(cargo, tags),
     podeGerenciarCanticos: podeGerenciarCanticos(cargo, tags),

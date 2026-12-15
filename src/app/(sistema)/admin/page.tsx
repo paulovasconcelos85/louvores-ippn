@@ -10,9 +10,6 @@ import {
   CalendarDays,
   BarChart3,
   BookOpenText,
-  CheckCircle2,
-  ChevronRight,
-  AlertCircle,
   Library,
   Globe,
   MessageSquareHeart,
@@ -25,11 +22,9 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useLocale } from '@/i18n/provider';
-import { getIntlLocale } from '@/i18n/config';
 import { getCargoLabel, getCargoCor } from '@/lib/permissions';
 import type { IgrejaSelecionavel } from '@/lib/church-utils';
 import { CHURCH_STORAGE_KEY, getStoredChurchId } from '@/lib/church-utils';
-import { resolvePessoaIdForCurrentUser } from '@/lib/client-current-person';
 import { buildAuthenticatedHeaders } from '@/lib/auth-headers';
 import { resolveApiErrorMessage } from '@/lib/api-feedback';
 import Link from 'next/link';
@@ -37,6 +32,7 @@ import { supabase } from '@/lib/supabase';
 import PerfilRepertorioResumo from '@/components/PerfilRepertorioResumo';
 import PrimeirosPassos from '@/components/PrimeirosPassos';
 import VersiculoDoDia from '@/components/VersiculoDoDia';
+import { MinhasProximasEscalas } from '@/components/escalas/MinhasProximasEscalas';
 import { useAcessoFinancas } from '@/hooks/useAcessoFinancas';
 
 interface Atalho {
@@ -47,19 +43,9 @@ interface Atalho {
   novos?: number;
 }
 
-interface MinhaProximaEscala {
-  escala_id: string;
-  data: string;
-  hora_inicio: string;
-  funcao: string;
-  tipo_culto: string;
-  confirmado: boolean;
-}
-
 export default function AdminPage() {
   const router = useRouter();
   const locale = useLocale();
-  const intlLocale = getIntlLocale(locale);
   const tr = useCallback(
     (pt: string, es: string, en: string) =>
       locale === 'es' ? es : locale === 'en' ? en : pt,
@@ -68,7 +54,6 @@ export default function AdminPage() {
   const { user, loading: authLoading } = useAuth();
   const { usuarioPermitido, loading: permLoading, permissoes } = usePermissions();
   
-  const [proximaEscala, setProximaEscala] = useState<MinhaProximaEscala | null>(null);
   const [igrejaAtual, setIgrejaAtual] = useState<IgrejaSelecionavel | null>(null);
   const [unreadNotifications, setUnreadNotifications] = useState({
     total: 0,
@@ -83,69 +68,6 @@ export default function AdminPage() {
   useEffect(() => {
     setBoasVindas(new URLSearchParams(window.location.search).get('boas-vindas') === '1');
   }, []);
-
-  const buscarProximaEscala = useCallback(async () => {
-    if (!user) return;
-    
-    try {
-      const pessoaId = await resolvePessoaIdForCurrentUser(user, {
-        allowLegacyTemAcesso: false,
-      });
-
-      if (!pessoaId) {
-        setProximaEscala(null);
-        return;
-      }
-
-      const igrejaId = igrejaAtual?.id || getStoredChurchId();
-      const hoje = new Date();
-      hoje.setHours(0, 0, 0, 0);
-      const dataHoje = hoje.toISOString().split('T')[0];
-      
-      let query = supabase
-        .from('escalas')
-        .select(`
-          id,
-          data,
-          hora_inicio,
-          tipo_culto,
-          escalas_funcoes!inner (
-            confirmado,
-            tags_funcoes (nome),
-            pessoas!inner (id)
-          )
-        `)
-        .eq('escalas_funcoes.pessoas.id', pessoaId)
-        .gte('data', dataHoje)
-        .eq('status', 'publicada')
-        .order('data', { ascending: true })
-        .limit(1);
-
-      if (igrejaId) {
-        query = query.eq('igreja_id', igrejaId);
-      }
-
-      const { data, error } = await query;
-
-      if (!error && data && data.length > 0) {
-        const escala = data[0];
-        const funcoes = escala.escalas_funcoes as unknown as any[];
-        setProximaEscala({
-          escala_id: escala.id,
-          data: escala.data,
-          hora_inicio: escala.hora_inicio,
-          tipo_culto: escala.tipo_culto || '',
-          funcao: funcoes[0]?.tags_funcoes?.nome || tr('Função', 'Función', 'Role'),
-          confirmado: funcoes[0]?.confirmado || false
-        });
-      } else {
-        setProximaEscala(null);
-      }
-    } catch (error) {
-      console.error('Erro ao buscar próxima escala:', error);
-      setProximaEscala(null);
-    }
-  }, [user, igrejaAtual?.id, tr]);
 
   const carregarResumoNotificacoes = useCallback(async () => {
     if (!user) return;
@@ -176,16 +98,6 @@ export default function AdminPage() {
     }
   }, [user, igrejaAtual?.id, locale, tr]);
 
-  const getTipoCultoLabel = (tipo: string) => {
-    const labels: Record<string, string> = {
-      dominical_manha: tr('Dominical - Manhã', 'Dominical - Mañana', 'Sunday - Morning'),
-      dominical_noite: tr('Dominical - Noite', 'Dominical - Noche', 'Sunday - Evening'),
-      quarta: tr('Quarta-feira', 'Miércoles', 'Wednesday'),
-      especial: tr('Culto Especial', 'Culto Especial', 'Special Service')
-    };
-    return labels[tipo] || tipo;
-  };
-
   const getCargoDisplayLabel = (cargo: string) => {
     const labels: Record<string, string> = {
       membro: tr('Membro', 'Miembro', 'Member'),
@@ -210,12 +122,6 @@ export default function AdminPage() {
       router.replace(permissoes.ehMembroComum ? '/membro' : '/');
     }
   }, [user, loading, permissoes.podeAcessarAdmin, permissoes.ehMembroComum, router]);
-
-  useEffect(() => {
-    if (user) {
-      buscarProximaEscala();
-    }
-  }, [user, buscarProximaEscala]);
 
   useEffect(() => {
     if (user) {
@@ -304,7 +210,7 @@ export default function AdminPage() {
   // dela chega depois: assim nenhum botão muda de lugar.
   const atalhos: Atalho[] = [
     { href: '/cultos', rotulo: tr('Boletins', 'Boletines', 'Bulletins'), icone: BookOpenText, visivel: permissoes.podeGerenciarCultos },
-    { href: '/admin/escalas', rotulo: tr('Escalas', 'Escalas', 'Schedules'), icone: Calendar, visivel: permissoes.podeGerenciarEscalas },
+    { href: '/escalas', rotulo: tr('Escalas', 'Escalas', 'Schedules'), icone: Calendar, visivel: permissoes.podeVerEscalas || permissoes.podeGerenciarEscalas },
     { href: '/canticos', rotulo: tr('Músicas', 'Música', 'Music'), icone: Music, visivel: permissoes.podeGerenciarCanticos },
     { href: '/admin/membros', rotulo: tr('Pastorear Membros', 'Pastorear Miembros', 'Member Care'), icone: UserCog, visivel: podeAcessarMembros },
     { href: '/admin/pedidos-pastorais', rotulo: tr('Pedidos', 'Solicitudes', 'Requests'), icone: MessageSquareHeart, visivel: podeAcessarPedidosPastorais, novos: unreadNotifications.pastoral },
@@ -371,34 +277,7 @@ export default function AdminPage() {
         </section>
 
         <div className="space-y-2">
-          {proximaEscala ? (
-            <Link
-              href={`/escala/${proximaEscala.escala_id}`}
-              className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-sm ${
-                proximaEscala.confirmado
-                  ? 'border-green-300 bg-green-50 text-green-900 hover:bg-green-100'
-                  : 'border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100'
-              }`}
-            >
-              {proximaEscala.confirmado ? <CheckCircle2 className="h-5 w-5 shrink-0" /> : <AlertCircle className="h-5 w-5 shrink-0" />}
-              <span className="min-w-0 flex-1">
-                <span className="font-semibold">
-                  {proximaEscala.confirmado
-                    ? tr('Você está escalado', 'Estás asignado', 'You are scheduled')
-                    : tr('Confirme sua presença na escala', 'Confirma tu asistencia', 'Confirm your attendance')}
-                </span>
-                {' · '}
-                {new Date(proximaEscala.data + 'T00:00:00').toLocaleDateString(intlLocale, { weekday: 'short', day: '2-digit', month: 'short' })}
-                {' '}
-                {proximaEscala.hora_inicio?.slice(0, 5)}
-                {' · '}
-                {getTipoCultoLabel(proximaEscala.tipo_culto)}
-                {' · '}
-                {proximaEscala.funcao}
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0" />
-            </Link>
-          ) : null}
+          {user ? <MinhasProximasEscalas user={user} igrejaId={igrejaAtual?.id || getStoredChurchId()} /> : null}
 
           {!boasVindas ? primeirosPassos : null}
           <VersiculoDoDia locale={locale} variante="painel" />

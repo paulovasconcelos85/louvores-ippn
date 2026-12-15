@@ -15,6 +15,7 @@ import {
   podeGerenciarCanticos,
   podeGerenciarCultos,
   podeGerenciarEscalasComTags,
+  podeVerEscalas,
   podeGerenciarEventos,
   podeGerenciarUsuarios,
   podeGerenciarUsuariosComTags,
@@ -111,6 +112,26 @@ describe('cultos, cânticos e escalas', () => {
 
   it('pastor gerencia escalas sem precisar de tag', () => {
     expect(podeGerenciarEscalasComTags('pastor')).toBe(true);
+    expect(podeGerenciarEscalasComTags('seminarista')).toBe(true);
+  });
+
+  it('músico (violão) vê escalas, mas não monta', () => {
+    expect(podeGerenciarEscalasComTags('membro', [VIOLAO])).toBe(false);
+    expect(podeVerEscalas('membro', [VIOLAO])).toBe(true);
+  });
+
+  it('técnico de som vê escalas', () => {
+    expect(podeVerEscalas('membro', [MESA_DE_SOM])).toBe(true);
+  });
+
+  it('liderança vê escalas sem precisar de função', () => {
+    expect(podeVerEscalas('diacono')).toBe(true);
+    expect(podeVerEscalas('pastor')).toBe(true);
+  });
+
+  it('membro sem função (ou só de apoio) não vê o atalho de escalas', () => {
+    expect(podeVerEscalas('membro')).toBe(false);
+    expect(podeVerEscalas('membro', [RECEPCAO])).toBe(false);
   });
 });
 

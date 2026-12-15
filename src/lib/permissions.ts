@@ -217,8 +217,25 @@ export function podeGerenciarEscalas(cargo: CargoTipo | null): boolean {
   return false;
 }
 
+/**
+ * Montar escalas: cargo de gestão ou liderança do louvor. Ter só uma função de
+ * músico (vocal, violão...) não basta — é a mesma regra do banco
+ * (tem_acesso_louvor_igreja), que é quem aceita ou recusa a gravação.
+ */
 export function podeGerenciarEscalasComTags(cargo: CargoTipo | null, tags: TagPermissao[] = []): boolean {
-  return podeGerenciarEscalas(cargo) || temTagLouvor(tags);
+  if (podeGerenciarEscalas(cargo) || cargo === 'seminarista') return true;
+  return tags.some((tag) => normalizeCategoria(tag.categoria) === 'louvor_lideranca');
+}
+
+const CARGOS_VER_ESCALAS: CargoTipo[] = ['pastor', 'presbitero', 'seminarista', 'diacono', 'staff', 'admin', 'superadmin'];
+
+/**
+ * Ver as escalas da igreja (mês, horários, equipes): quem serve (função de
+ * música ou técnica), quem monta e a liderança.
+ */
+export function podeVerEscalas(cargo: CargoTipo | null, tags: TagPermissao[] = []): boolean {
+  if (cargo && CARGOS_VER_ESCALAS.includes(cargo)) return true;
+  return podeGerenciarEscalasComTags(cargo, tags) || temTagLouvor(tags) || temTagTecnica(tags);
 }
 
 /**

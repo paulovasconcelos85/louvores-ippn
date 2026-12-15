@@ -10,6 +10,7 @@ import { getIntlLocale } from '@/i18n/config';
 import { porIdioma } from '@/i18n/por-idioma';
 import { getStoredChurchId } from '@/lib/church-utils';
 import { resolvePessoaIdForCurrentUser } from '@/lib/client-current-person';
+import { anexarPessoas, responderEscala } from '@/lib/escalas-client';
 
 interface Tag {
   id: string;
@@ -78,16 +79,13 @@ export default function EscalaPublicaPage() {
             ordem,
             confirmado,
             observacoes,
+            pessoa_id,
             tags_funcoes (
               id,
               nome,
               categoria,
               cor,
               icone
-            ),
-            pessoas (
-              id,
-              nome
             )
           )
         `)
@@ -101,17 +99,8 @@ export default function EscalaPublicaPage() {
       const { data, error } = await query.maybeSingle();
 
       if (error) throw error;
-      // Funções sempre são criadas com pessoa; uma sem pessoa não tem o que exibir.
-      setEscala(
-        data
-          ? {
-              ...data,
-              escalas_funcoes: (data.escalas_funcoes || []).filter(
-                (f): f is typeof f & { pessoas: Usuario } => Boolean(f.pessoas)
-              ),
-            }
-          : null
-      );
+      // Nome vem pela função que só devolve o necessário; sem pessoa, nada a exibir.
+      setEscala(data ? { ...data, escalas_funcoes: await anexarPessoas(data.escalas_funcoes || []) } : null);
     } catch (error: any) {
       console.error('Erro ao carregar escala:', error);
       setEscala(null);
@@ -183,14 +172,8 @@ export default function EscalaPublicaPage() {
     
     try {
       // Confirmar todas as funções do usuário nesta escala
-      const updates = minhasFuncoes.map(func => 
-        supabase
-          .from('escalas_funcoes')
-          .update({ confirmado: true })
-          .eq('id', func.id)
-      );
-      
-      await Promise.all(updates);
+      // Grava status e o campo antigo juntos, e falha se o banco não gravar.
+      await responderEscala(minhasFuncoes.map(func => func.id), 'confirmado');
       
       setMensagem(`✅ ${tr('Presença confirmada com sucesso!', '¡Asistencia confirmada!', 'Attendance confirmed!')}`);
       carregarEscala(); // Recarregar para atualizar status
@@ -435,12 +418,6 @@ export default function EscalaPublicaPage() {
                 <span className="font-medium w-20">⛪ {tr('Tipo', 'Tipo', 'Type')}:</span>
                 <span>{getTipoCultoLabel(escala.tipo_culto)}</span>
               </div>
-              {escala.culto_id && (
-                <div className="flex items-center gap-2 text-slate-600">
-                  <span className="font-medium w-20">🎵 {tr('Culto', 'Culto', 'Service')}:</span>
-                  <span>#{escala.culto_id}</span>
-                </div>
-              )}
               {escala.observacoes && (
                 <div className="mt-3 p-3 bg-slate-50 rounded-lg">
                   <p className="text-xs font-semibold text-slate-700 mb-1">💬 {tr('Observações', 'Observaciones', 'Notes')}:</p>

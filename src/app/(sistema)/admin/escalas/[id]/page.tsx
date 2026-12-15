@@ -25,8 +25,12 @@ import {
   Loader2,
   UserPlus,
   AlertCircle,
-  Image as ImageIcon
+  Search,
+  Image as ImageIcon,
+  XCircle,
 } from 'lucide-react';
+import { camposDaResposta, indisponiveisNaData, respostaDe, type Indisponibilidade } from '@/lib/escalas';
+import { anexarPessoas, carregarIndisponibilidades } from '@/lib/escalas-client';
 
 interface Tag {
   id: string;
@@ -41,14 +45,34 @@ interface Tag {
 interface Usuario {
   id: string;
   nome: string;
-  email: string | null;
+  email?: string | null;
   telefone?: string | null;
 }
+
+// Pessoa da igreja como a rota /api/escalas/pessoas devolve: só o necessário
+// para escolher quem escalar, com as funções (tags) que ela já tem.
+interface PessoaEscala {
+  id: string;
+  nome: string;
+  apelido: string | null;
+  telefone: string | null;
+  foto_url: string | null;
+  tag_ids: string[];
+}
+
+// Funções que só a gestão da igreja atribui (igual à rota e ao banco).
+const CATEGORIAS_SO_GESTAO = new Set(['louvor_lideranca', 'lideranca', 'lideranca_pastor', 'lideranca_presbitero', 'lideranca_diacono']);
+const NOMES_SO_GESTAO = new Set(['Pastor', 'Presbítero', 'Pregação', 'Diácono']);
+const ehTagSoGestao = (tag: Tag) => CATEGORIAS_SO_GESTAO.has(tag.categoria) || NOMES_SO_GESTAO.has(tag.nome);
+
+const normalizarBusca = (texto: string) =>
+  texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 
 interface EscalaFuncao {
   id: string;
   ordem: number | null;
   confirmado: boolean | null;
+  status?: string | null;
   observacoes?: string | null;
   tags_funcoes: Tag;
   pessoas: Usuario;
@@ -117,10 +141,17 @@ export default function GerenciarEscalaPage() {
   
   const [modalAberto, setModalAberto] = useState(false);
   const [categoriaParaAdicionar, setCategoriaParaAdicionar] = useState('');
-  const [usuarioSelecionado, setUsuarioSelecionado] = useState('');
-  const [funcaoSelecionada, setFuncaoSelecionada] = useState('');
-  
-  const [todosUsuarios, setTodosUsuarios] = useState<Usuario[]>([]);
+  const [buscaPessoa, setBuscaPessoa] = useState('');
+  // Pessoa que vai ganhar uma função antes de entrar na escala, e qual função.
+  const [pessoaGanhandoTag, setPessoaGanhandoTag] = useState<string | null>(null);
+  const [tagParaDar, setTagParaDar] = useState<string | null>(null);
+  const [atribuindoTag, setAtribuindoTag] = useState(false);
+  const [avisoModal, setAvisoModal] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
+
+  const [todosUsuarios, setTodosUsuarios] = useState<PessoaEscala[]>([]);
+  // Quem avisou, de antemão, que não pode na data desta escala.
+  const [foraNaData, setForaNaData] = useState<Map<string, Indisponibilidade>>(new Map());
+  const [podeAtribuirLideranca, setPodeAtribuirLideranca] = useState(false);
   const [todasTags, setTodasTags] = useState<Tag[]>([]);
 
   const totalLoading = authLoading || permLoading;
@@ -197,7 +228,9 @@ export default function GerenciarEscalaPage() {
             id,
             ordem,
             confirmado,
+            status,
             observacoes,
+            pessoa_id,
             tags_funcoes (
               id,
               nome,
@@ -206,12 +239,6 @@ export default function GerenciarEscalaPage() {
               ordem,
               cor,
               icone
-            ),
-            pessoas (
-              id,
-              nome,
-              email,
-              telefone
             )
           )
         `)
@@ -221,9 +248,9 @@ export default function GerenciarEscalaPage() {
 
       if (escalaError) throw escalaError;
       
-      // Funções sempre são criadas com pessoa; uma sem pessoa não tem o que exibir.
-      const funcoes = (escalaData.escalas_funcoes || [])
-        .filter((f): f is typeof f & { pessoas: Usuario } => Boolean(f.pessoas))
+      // Nome e telefone vêm pela função que só devolve o necessário (o telefone,
+      // só para quem monta escala); sem pessoa, nada a exibir.
+      const funcoes = (await anexarPessoas(escalaData.escalas_funcoes || []))
         .sort((a: EscalaFuncao, b: EscalaFuncao) => {
           const catA = a.tags_funcoes.ordem_categoria || 999;
           const catB = b.tags_funcoes.ordem_categoria || 999;
@@ -232,12 +259,13 @@ export default function GerenciarEscalaPage() {
         });
 
       setEscala({ ...escalaData, status: escalaData.status as Escala['status'], escalas_funcoes: funcoes });
-      
-      const params = new URLSearchParams();
-      if (igrejaId) params.set('igreja_id', igrejaId);
-      params.set('ativo', 'true');
 
-      const usuariosResponse = await fetch(`/api/pessoas?${params.toString()}`, {
+      // Sem isso a escala ainda funciona: só não mostra quem avisou ausência.
+      carregarIndisponibilidades(igrejaId, escalaData.data, escalaData.data)
+        .then((lista) => setForaNaData(indisponiveisNaData(lista, escalaData.data)))
+        .catch((e) => console.error('Erro ao carregar ausências:', e));
+      
+      const usuariosResponse = await fetch(`/api/escalas/pessoas?igreja_id=${encodeURIComponent(igrejaId)}`, {
         headers: await buildAuthenticatedHeaders(),
       });
       const usuariosPayload = await usuariosResponse.json();
@@ -250,6 +278,7 @@ export default function GerenciarEscalaPage() {
       }
 
       setTodosUsuarios(usuariosPayload.data || []);
+      setPodeAtribuirLideranca(Boolean(usuariosPayload.podeAtribuirLideranca));
       
       const { data: tags } = await supabase
         .from('tags_funcoes')
@@ -321,36 +350,68 @@ export default function GerenciarEscalaPage() {
 
   const abrirModalAdicionar = (categoria: string) => {
     setCategoriaParaAdicionar(categoria);
-    setUsuarioSelecionado('');
-    setFuncaoSelecionada('');
+    setBuscaPessoa('');
+    setPessoaGanhandoTag(null);
+    setTagParaDar(null);
+    setAvisoModal(null);
     setModalAberto(true);
   };
 
-  const adicionarPessoa = async () => {
-    if (!usuarioSelecionado || !funcaoSelecionada || !escala) {
-      setMensagem(tr('Selecione usuário e função', 'Selecciona usuario y función', 'Select user and role'));
-      setMensagemTipo('warning');
+  const jaEstaNaEscala = (pessoaId: string, tagId: string) =>
+    Boolean(escala?.escalas_funcoes.some(f => f.pessoas.id === pessoaId && f.tags_funcoes.id === tagId));
+
+  // Só entra na escala quem tem a função (tag) correspondente.
+  const escalarPessoa = (pessoa: PessoaEscala, tag: Tag) => {
+    if (!escala) return;
+    if (!pessoa.tag_ids.includes(tag.id)) {
+      setAvisoModal({ tipo: 'erro', texto: tr(
+        `${pessoa.nome} ainda não tem a função ${tag.nome}.`,
+        `${pessoa.nome} aún no tiene la función ${tag.nome}.`,
+        `${pessoa.nome} doesn't have the ${tag.nome} role yet.`
+      ) });
       return;
     }
-
-    const usuario = todosUsuarios.find(u => u.id === usuarioSelecionado);
-    const tag = todasTags.find(t => t.id === funcaoSelecionada);
-    if (!usuario || !tag) return;
+    if (jaEstaNaEscala(pessoa.id, tag.id)) return;
 
     const novaFuncao: EscalaFuncao = {
       id: crypto.randomUUID(),
       ordem: 0,
       confirmado: false,
+      status: 'pendente',
       tags_funcoes: tag,
-      pessoas: usuario,
+      pessoas: { id: pessoa.id, nome: pessoa.nome, telefone: pessoa.telefone },
     };
+    setEscala(prev => ({ ...prev!, escalas_funcoes: [...prev!.escalas_funcoes, novaFuncao] }));
+    setAvisoModal({ tipo: 'ok', texto: tr(
+      `${pessoa.nome} entrou como ${tag.nome}. Salve a escala ao terminar.`,
+      `${pessoa.nome} entró como ${tag.nome}. Guarda la escala al terminar.`,
+      `${pessoa.nome} added as ${tag.nome}. Save the schedule when done.`
+    ) });
+  };
 
-    setEscala(prev => ({
-      ...prev!,
-      escalas_funcoes: [...prev!.escalas_funcoes, novaFuncao]
-    }));
+  // Dá a função à pessoa (fica no cadastro dela) e já a coloca na escala.
+  const darTagEEscalar = async (pessoa: PessoaEscala, tag: Tag) => {
+    setAtribuindoTag(true);
+    setAvisoModal(null);
+    try {
+      const response = await fetch('/api/escalas/pessoas', {
+        method: 'POST',
+        headers: await buildAuthenticatedHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ pessoa_id: pessoa.id, tag_id: tag.id, igreja_id: getStoredChurchId() }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || tr('Não foi possível dar a função.', 'No se pudo asignar la función.', 'Could not assign the role.'));
 
-    setModalAberto(false);
+      const atualizada = { ...pessoa, tag_ids: [...pessoa.tag_ids, tag.id] };
+      setTodosUsuarios(prev => prev.map(p => (p.id === pessoa.id ? atualizada : p)));
+      setPessoaGanhandoTag(null);
+      setTagParaDar(null);
+      escalarPessoa(atualizada, tag);
+    } catch (error) {
+      setAvisoModal({ tipo: 'erro', texto: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setAtribuindoTag(false);
+    }
   };
 
   const removerPessoa = async (funcaoId: string, nome: string) => {
@@ -374,13 +435,16 @@ export default function GerenciarEscalaPage() {
     setMensagemTipo('warning');
   };
 
-  const toggleConfirmacao = async (funcaoId: string, confirmadoAtual: boolean | null) => {
+  // A liderança também pode marcar a presença (quem confirmou de boca).
+  // Confirmado volta a "aguardando"; aguardando ou "não pode" vira confirmado.
+  const toggleConfirmacao = (funcaoId: string) => {
     if (!escala) return;
-
     setEscala(prev => ({
       ...prev!,
       escalas_funcoes: prev!.escalas_funcoes.map(f =>
-        f.id === funcaoId ? { ...f, confirmado: !confirmadoAtual } : f
+        f.id === funcaoId
+          ? { ...f, ...camposDaResposta(respostaDe(f) === 'confirmado' ? 'pendente' : 'confirmado') }
+          : f
       )
     }));
   };
@@ -429,7 +493,6 @@ export default function GerenciarEscalaPage() {
     let texto = `📅 ${escala.titulo.toUpperCase()}\n`;
     texto += `${tr('DATA', 'FECHA', 'DATE')}: ${dataFormatada.toUpperCase()}\n`;
     texto += `${tr('HORÁRIO', 'HORARIO', 'TIME')}: ${escala.hora_inicio}\n`;
-    if (escala.culto_id) texto += `${tr('CULTO', 'CULTO', 'SERVICE')}: #${escala.culto_id}\n`;
     texto += `\n${'═'.repeat(30)}\n\n`;
 
     const grupos = agruparPorCategoria();
@@ -488,7 +551,9 @@ export default function GerenciarEscalaPage() {
         pessoa_id: f.pessoas.id,
         tag_id: f.tags_funcoes.id,
         ordem: f.ordem,
-        confirmado: f.confirmado
+        confirmado: respostaDe(f) === 'confirmado',
+        status: respostaDe(f),
+        observacoes: f.observacoes ?? null,
       }));
 
       const { error: deleteError } = await supabase.from('escalas_funcoes').delete().eq('escala_id', escalaId);
@@ -532,7 +597,7 @@ export default function GerenciarEscalaPage() {
             {tr('Escala não encontrada', 'Escala no encontrada', 'Schedule not found')}
           </p>
           <button
-            onClick={() => router.push('/admin/escalas')}
+            onClick={() => router.push('/escalas')}
             className="text-emerald-700 hover:text-emerald-800 font-medium flex items-center gap-2 mx-auto"
           >
             <ArrowLeft size={18} />
@@ -560,7 +625,7 @@ export default function GerenciarEscalaPage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <button
-              onClick={() => router.push('/admin/escalas')}
+              onClick={() => router.push('/escalas')}
               className="text-slate-600 hover:text-slate-900 transition-colors flex items-center gap-2"
             >
               <ArrowLeft size={20} />
@@ -771,6 +836,18 @@ export default function GerenciarEscalaPage() {
                                   {func.tags_funcoes.icone} {func.tags_funcoes.nome}
                                 </span>
                               </div>
+                              {respostaDe(func) !== 'recusado' && foraNaData.has(func.pessoas.id) && (
+                                <p className="mt-0.5 text-xs font-medium text-red-700">
+                                  {tr('Tinha avisado que não pode neste dia', 'Había avisado que no puede este día', "Had said they can't make this day")}
+                                  {foraNaData.get(func.pessoas.id)?.motivo ? ` · ${foraNaData.get(func.pessoas.id)?.motivo}` : ''}
+                                </p>
+                              )}
+                              {respostaDe(func) === 'recusado' && (
+                                <p className="mt-0.5 text-xs font-medium text-red-700">
+                                  {tr('Avisou que não pode', 'Avisó que no puede', "Said they can't")}
+                                  {func.observacoes ? `: “${func.observacoes}”` : ''}
+                                </p>
+                              )}
                               {func.pessoas.telefone && (
                                 <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
                                   <Phone size={12} />
@@ -780,26 +857,28 @@ export default function GerenciarEscalaPage() {
                             </div>
                             
                             <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => toggleConfirmacao(func.id, func.confirmado)}
-                                className={`px-3 py-1 rounded-full text-xs font-bold border-2 transition-colors flex items-center gap-1 ${
-                                  func.confirmado
-                                    ? 'bg-green-100 text-green-800 border-green-300 hover:bg-green-200'
-                                    : 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200'
-                                }`}
-                              >
-                                {func.confirmado ? (
-                                  <>
-                                    <CheckCircle2 size={12} />
-                                    {tr('Confirmado', 'Confirmado', 'Confirmed')}
-                                  </>
-                                ) : (
-                                  <>
-                                    <Clock3 size={12} />
-                                    {tr('Pendente', 'Pendiente', 'Pending')}
-                                  </>
-                                )}
-                              </button>
+                              {(() => {
+                                const resposta = respostaDe(func);
+                                const estilo = {
+                                  confirmado: 'bg-green-100 text-green-800 border-green-300 hover:bg-green-200',
+                                  pendente: 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200',
+                                  recusado: 'bg-red-100 text-red-800 border-red-300 hover:bg-red-200',
+                                }[resposta];
+                                return (
+                                  <button
+                                    onClick={() => toggleConfirmacao(func.id)}
+                                    title={tr('Tocar para mudar', 'Toca para cambiar', 'Tap to change')}
+                                    className={`min-h-9 px-3 py-1 rounded-full text-xs font-bold border-2 transition-colors flex items-center gap-1 ${estilo}`}
+                                  >
+                                    {resposta === 'confirmado' ? <CheckCircle2 size={12} /> : resposta === 'recusado' ? <XCircle size={12} /> : <Clock3 size={12} />}
+                                    {resposta === 'confirmado'
+                                      ? tr('Confirmado', 'Confirmado', 'Confirmed')
+                                      : resposta === 'recusado'
+                                        ? tr('Não pode', 'No puede', "Can't")
+                                        : tr('Aguardando', 'Pendiente', 'Pending')}
+                                  </button>
+                                );
+                              })()}
                               
                               <button
                                 onClick={() => removerPessoa(func.id, func.pessoas.nome)}
@@ -834,87 +913,272 @@ export default function GerenciarEscalaPage() {
         </div>
       </main>
 
-      {modalAberto && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full">
-            <div className="bg-emerald-600 px-6 py-4 rounded-t-2xl flex items-center justify-between">
-              <div>
-                <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                  <UserPlus size={24} />
-                  {tr('Adicionar Pessoa', 'Agregar Persona', 'Add Person')}
-                </h3>
-                <p className="text-emerald-100 text-sm mt-1">
-                  {getCategoriaNome(categoriaParaAdicionar)}
+      {modalAberto && (() => {
+        const tagsCategoria = getTagsDaCategoria(categoriaParaAdicionar);
+        const idsCategoria = new Set(tagsCategoria.map(t => t.id));
+        const termo = normalizarBusca(buscaPessoa);
+        const casaBusca = (p: PessoaEscala) =>
+          !termo || normalizarBusca(`${p.nome} ${p.apelido || ''}`).includes(termo);
+        // Quem avisou que não pode nesta data vai para o fim, marcado; o líder ainda pode chamar.
+        const disponivelPrimeiro = (a: PessoaEscala, b: PessoaEscala) =>
+          Number(foraNaData.has(a.id)) - Number(foraNaData.has(b.id));
+        const comFuncao = todosUsuarios
+          .filter(p => p.tag_ids.some(id => idsCategoria.has(id)) && casaBusca(p))
+          .sort(disponivelPrimeiro);
+        const avisoFora = (p: PessoaEscala) => {
+          const periodo = foraNaData.get(p.id);
+          if (!periodo) return null;
+          return (
+            <span className="block text-xs font-medium text-red-700">
+              {tr('Avisou que não pode neste dia', 'Avisó que no puede este día', "Said they can't make this day")}
+              {periodo.motivo ? ` · ${periodo.motivo}` : ''}
+            </span>
+          );
+        };
+        // Quem não tem função nesta categoria só aparece ao buscar pelo nome,
+        // para a lista não virar o rol inteiro da igreja.
+        const semFuncao = termo.length >= 2
+          ? todosUsuarios.filter(p => !p.tag_ids.some(id => idsCategoria.has(id)) && casaBusca(p))
+          : [];
+
+        const iniciais = (nome: string) =>
+          nome.split(' ').filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase();
+
+        const avatar = (p: PessoaEscala) =>
+          p.foto_url ? (
+            <img src={p.foto_url} alt="" className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover" />
+          ) : (
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-sm font-bold text-emerald-700">
+              {iniciais(p.nome)}
+            </span>
+          );
+
+        // Escolher uma função que a pessoa ainda não tem, e confirmar.
+        const painelDarFuncao = (p: PessoaEscala) => {
+          const faltando = tagsCategoria.filter(t => !p.tag_ids.includes(t.id));
+          const tagEscolhida = faltando.find(t => t.id === tagParaDar) || null;
+          return (
+            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <p className="text-sm text-amber-900">
+                {tr(
+                  `Para entrar na escala, ${p.nome} precisa ter a função. Escolha qual:`,
+                  `Para entrar en la escala, ${p.nome} necesita tener la función. Elige cuál:`,
+                  `To join the schedule, ${p.nome} needs the role. Pick one:`
+                )}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {faltando.map(t => {
+                  const bloqueada = ehTagSoGestao(t) && !podeAtribuirLideranca;
+                  const escolhida = tagParaDar === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={bloqueada || atribuindoTag}
+                      onClick={() => setTagParaDar(t.id)}
+                      title={bloqueada ? tr('Só pastor ou presbítero dá esta função', 'Solo pastor o presbítero asigna esta función', 'Only a pastor or elder can assign this role') : undefined}
+                      className={`min-h-11 rounded-full border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40 ${
+                        escolhida ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                      }`}
+                    >
+                      {t.icone} {t.nome}
+                    </button>
+                  );
+                })}
+              </div>
+              {faltando.some(t => ehTagSoGestao(t)) && !podeAtribuirLideranca && (
+                <p className="mt-2 text-xs text-amber-800">
+                  {tr('Funções de liderança só o pastor ou presbítero atribui.', 'Las funciones de liderazgo solo las asigna el pastor o presbítero.', 'Leadership roles can only be assigned by a pastor or elder.')}
                 </p>
-              </div>
-              <button
-                onClick={() => setModalAberto(false)}
-                className="text-white hover:bg-emerald-700 p-2 rounded-lg transition-colors"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  {tr('Pessoa', 'Persona', 'Person')} *
-                </label>
-                <select
-                  value={usuarioSelecionado}
-                  onChange={(e) => setUsuarioSelecionado(e.target.value)}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-700 focus:border-transparent outline-none"
-                >
-                  <option value="">{tr('Selecione...', 'Selecciona...', 'Select...')}</option>
-                  {todosUsuarios.map(user => (
-                    <option key={user.id} value={user.id}>
-                      {user.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">
-                  {tr('Função', 'Función', 'Role')} *
-                </label>
-                <select
-                  value={funcaoSelecionada}
-                  onChange={(e) => setFuncaoSelecionada(e.target.value)}
-                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-700 focus:border-transparent outline-none"
-                >
-                  <option value="">{tr('Selecione...', 'Selecciona...', 'Select...')}</option>
-                  {getTagsDaCategoria(categoriaParaAdicionar).map(tag => (
-                    <option key={tag.id} value={tag.id}>
-                      {tag.icone} {tag.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-3 pt-4">
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
                 <button
-                  onClick={adicionarPessoa}
-                  disabled={!usuarioSelecionado || !funcaoSelecionada || salvando}
-                  className="flex-1 bg-emerald-700 text-white px-6 py-2.5 rounded-lg hover:bg-emerald-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-medium flex items-center justify-center gap-2"
+                  type="button"
+                  disabled={!tagEscolhida || atribuindoTag}
+                  onClick={() => tagEscolhida && void darTagEEscalar(p, tagEscolhida)}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                 >
-                  <Plus size={18} />
-                  {salvando
-                    ? tr('Adicionando...', 'Agregando...', 'Adding...')
-                    : tr('Adicionar', 'Agregar', 'Add')}
+                  {atribuindoTag ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                  {tagEscolhida
+                    ? tr(`Confirmar ${tagEscolhida.nome} e escalar`, `Confirmar ${tagEscolhida.nome} y asignar`, `Confirm ${tagEscolhida.nome} and add`)
+                    : tr('Escolha a função', 'Elige la función', 'Pick a role')}
                 </button>
                 <button
-                  onClick={() => setModalAberto(false)}
-                  disabled={salvando}
-                  className="px-6 py-2.5 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 transition-colors font-medium"
+                  type="button"
+                  disabled={atribuindoTag}
+                  onClick={() => { setPessoaGanhandoTag(null); setTagParaDar(null); }}
+                  className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   {tr('Cancelar', 'Cancelar', 'Cancel')}
                 </button>
               </div>
             </div>
+          );
+        };
+
+        const abrirDarFuncao = (p: PessoaEscala) => {
+          setPessoaGanhandoTag(p.id);
+          setTagParaDar(null);
+          setAvisoModal(null);
+        };
+
+        return (
+          <div className="fixed inset-0 z-[80] flex items-stretch justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4">
+            <div className="flex h-full w-full max-w-lg flex-col bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl">
+              <div className="flex shrink-0 items-center justify-between bg-emerald-600 px-4 py-3 sm:rounded-t-2xl sm:px-6 sm:py-4">
+                <div className="min-w-0">
+                  <h3 className="flex items-center gap-2 text-lg font-bold text-white sm:text-xl">
+                    <UserPlus size={22} />
+                    {tr('Escalar pessoas', 'Asignar personas', 'Add people')}
+                  </h3>
+                  <p className="mt-0.5 truncate text-sm text-emerald-100">{getCategoriaNome(categoriaParaAdicionar)}</p>
+                </div>
+                <button
+                  onClick={() => setModalAberto(false)}
+                  aria-label={tr('Fechar', 'Cerrar', 'Close')}
+                  className="flex h-11 w-11 items-center justify-center rounded-lg text-white hover:bg-emerald-700"
+                >
+                  <X size={22} />
+                </button>
+              </div>
+
+              <div className="shrink-0 border-b border-slate-200 px-4 py-3 sm:px-6">
+                <div className="relative">
+                  <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="search"
+                    value={buscaPessoa}
+                    onChange={(e) => setBuscaPessoa(e.target.value)}
+                    placeholder={tr('Buscar por nome...', 'Buscar por nombre...', 'Search by name...')}
+                    aria-label={tr('Buscar pessoa', 'Buscar persona', 'Search person')}
+                    className="min-h-11 w-full rounded-lg border border-slate-300 py-2 pl-10 pr-3 text-base outline-none focus:border-transparent focus:ring-2 focus:ring-emerald-700"
+                  />
+                </div>
+                {avisoModal && (
+                  <p
+                    role="status"
+                    className={`mt-2 rounded-lg px-3 py-2 text-sm ${
+                      avisoModal.tipo === 'ok' ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'
+                    }`}
+                  >
+                    {avisoModal.texto}
+                  </p>
+                )}
+              </div>
+
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+                  {tr('Com função nesta área', 'Con función en esta área', 'With a role in this area')} ({comFuncao.length})
+                </p>
+                {comFuncao.length === 0 ? (
+                  <p className="mb-4 rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
+                    {termo
+                      ? tr('Ninguém com função aqui tem esse nome.', 'Nadie con función aquí tiene ese nombre.', 'No one with a role here matches that name.')
+                      : tr('Ninguém tem função nesta área ainda. Busque pelo nome para dar a função a alguém.', 'Nadie tiene función en esta área aún. Busca por nombre para asignarla a alguien.', 'No one has a role here yet. Search by name to assign one.')}
+                  </p>
+                ) : (
+                  <ul className="mb-4 divide-y divide-slate-100">
+                    {comFuncao.map(p => {
+                      const funcoesDaPessoa = tagsCategoria.filter(t => p.tag_ids.includes(t.id));
+                      const temOutras = tagsCategoria.length > funcoesDaPessoa.length;
+                      return (
+                        <li key={p.id} className="py-3">
+                          <div className="flex items-center gap-3">
+                            {avatar(p)}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium text-slate-900">{p.nome}</span>
+                              {avisoFora(p)}
+                            </span>
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-2 pl-[3.25rem]">
+                            {funcoesDaPessoa.map(t => {
+                              const escalado = jaEstaNaEscala(p.id, t.id);
+                              return (
+                                <button
+                                  key={t.id}
+                                  type="button"
+                                  disabled={escalado}
+                                  onClick={() => escalarPessoa(p, t)}
+                                  className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium ${
+                                    escalado
+                                      ? 'border-green-300 bg-green-50 text-green-800'
+                                      : 'border-emerald-600 bg-white text-emerald-800 hover:bg-emerald-50'
+                                  }`}
+                                >
+                                  {escalado ? <CheckCircle2 size={14} /> : <Plus size={14} />}
+                                  {t.icone} {t.nome}
+                                </button>
+                              );
+                            })}
+                            {temOutras && pessoaGanhandoTag !== p.id && (
+                              <button
+                                type="button"
+                                onClick={() => abrirDarFuncao(p)}
+                                className="min-h-11 rounded-full px-3 text-sm text-slate-500 hover:bg-slate-100"
+                              >
+                                {tr('+ outra função', '+ otra función', '+ another role')}
+                              </button>
+                            )}
+                          </div>
+                          {pessoaGanhandoTag === p.id && painelDarFuncao(p)}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+                  {tr('Outros membros', 'Otros miembros', 'Other members')}
+                  {termo.length >= 2 ? ` (${semFuncao.length})` : ''}
+                </p>
+                {termo.length < 2 ? (
+                  <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
+                    {tr('Digite o nome acima para escalar alguém que ainda não tem função nesta área.', 'Escribe el nombre arriba para asignar a alguien que aún no tiene función en esta área.', 'Type a name above to add someone who has no role in this area yet.')}
+                  </p>
+                ) : semFuncao.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-sm text-slate-500">
+                    {tr('Nenhum outro membro com esse nome.', 'Ningún otro miembro con ese nombre.', 'No other member with that name.')}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-slate-100">
+                    {semFuncao.map(p => (
+                      <li key={p.id} className="py-3">
+                        <div className="flex items-center gap-3">
+                          {avatar(p)}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-slate-900">{p.nome}</span>
+                            <span className="block text-xs text-slate-500">{tr('Sem função nesta área', 'Sin función en esta área', 'No role in this area')}</span>
+                            {avisoFora(p)}
+                          </span>
+                          {pessoaGanhandoTag !== p.id && (
+                            <button
+                              type="button"
+                              onClick={() => abrirDarFuncao(p)}
+                              className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-emerald-600 px-3 text-sm font-semibold text-emerald-800 hover:bg-emerald-50"
+                            >
+                              <Plus size={14} /> {tr('Dar função', 'Dar función', 'Assign role')}
+                            </button>
+                          )}
+                        </div>
+                        {pessoaGanhandoTag === p.id && painelDarFuncao(p)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="shrink-0 border-t border-slate-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+                <button
+                  onClick={() => setModalAberto(false)}
+                  className="min-h-11 w-full rounded-lg bg-emerald-700 px-6 font-semibold text-white hover:bg-emerald-800"
+                >
+                  {tr('Pronto', 'Listo', 'Done')}
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
