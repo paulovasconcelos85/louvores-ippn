@@ -276,6 +276,7 @@ export default function PastorarMembrosPage() {
 
   // No celular, a ficha entra no histórico: o "voltar" do aparelho volta à lista.
   const rolagemListaRef = useRef(0);
+  const painelFichaRef = useRef<HTMLDivElement>(null);
   const abrirMembro = (id: string) => {
     if (!ehDesktop && !membroSelecionadoId) {
       rolagemListaRef.current = window.scrollY;
@@ -283,6 +284,7 @@ export default function PastorarMembrosPage() {
     }
     setMembroSelecionadoId(id);
     window.scrollTo(0, 0);
+    painelFichaRef.current?.scrollTo(0, 0);
   };
 
   const fecharMembro = () => {
@@ -909,11 +911,13 @@ export default function PastorarMembrosPage() {
   if (!user || !podeAcessar) return null;
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-24">
+    <div className="min-h-screen bg-slate-50 lg:min-h-0">
+      {/* No computador a tela ocupa exatamente a altura da janela: a barra de
+          cima fica parada e só a lista e a ficha rolam, cada uma por si. */}
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-24 lg:flex lg:h-[calc(100dvh-5rem)] lg:flex-col lg:pb-4">
 
         {/* Barra: título, visões e ações. No celular, some enquanto a ficha está aberta. */}
-        <div className={fichaAberta ? 'hidden lg:block' : ''}>
+        <div className={`${fichaAberta ? 'hidden lg:block' : ''} lg:shrink-0`}>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <h1 className="mr-auto text-xl font-bold text-slate-900">
               {tr('Pastorear Membros', 'Pastorear Miembros', 'Member Care')}
@@ -1120,19 +1124,21 @@ export default function PastorarMembrosPage() {
         </div>
 
         {mensagem && (
-          <div className={`mb-3 flex items-center justify-between rounded-lg border p-3 text-sm ${mensagem.includes('sucesso') ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
+          <div className={`mb-3 flex items-center justify-between rounded-lg border p-3 text-sm lg:shrink-0 ${mensagem.includes('sucesso') ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800'}`}>
             <span>{mensagem}</span>
             <button onClick={() => setMensagem('')} className="px-2" aria-label={tr('Fechar mensagem', 'Cerrar mensaje', 'Close message')}>✕</button>
           </div>
         )}
 
         {visao === 'familia' ? (
-          <FamiliaView podeEditar={permissoes.podePastorearMembros} />
+          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            <FamiliaView podeEditar={permissoes.podePastorearMembros} />
+          </div>
         ) : visao === 'tabela' ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-2">
-              <div className="overflow-x-auto">
+          <div className="rounded-xl border border-slate-200 bg-white p-2 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+              <div className="overflow-x-auto lg:min-h-0 lg:flex-1 lg:overflow-auto">
                 <table className="w-full text-sm">
-                  <thead>
+                  <thead className="lg:sticky lg:top-0 lg:z-10 lg:bg-white">
                     <tr className="border-b-2 border-slate-200 text-xs uppercase tracking-wide text-slate-500">
                       <th className="text-left py-2 px-2 w-8">#</th>
                       <th className="text-left py-2 px-2">{tr('Nome', 'Nombre', 'Name')}</th>
@@ -1266,8 +1272,8 @@ export default function PastorarMembrosPage() {
               </div>
           </div>
         ) : (
-          <div className="lg:flex lg:items-start lg:gap-5">
-            <div className={`${fichaAberta ? 'hidden lg:block' : ''} overflow-hidden rounded-xl border border-slate-200 bg-white lg:sticky lg:top-[5.5rem] lg:max-h-[calc(100svh-6.5rem)] lg:w-80 lg:shrink-0 lg:overflow-y-auto`}>
+          <div className="lg:flex lg:min-h-0 lg:flex-1 lg:gap-5">
+            <div className={`${fichaAberta ? 'hidden lg:block' : ''} overflow-hidden rounded-xl border border-slate-200 bg-white lg:w-80 lg:shrink-0 lg:overflow-y-auto`}>
               {loading && membros.length === 0 ? (
                 <p className="px-4 py-8 text-center text-sm text-slate-500">
                   {tr('Carregando membros...', 'Cargando miembros...', 'Loading members...')}
@@ -1345,7 +1351,7 @@ export default function PastorarMembrosPage() {
               )}
             </div>
 
-            <div className="min-w-0 flex-1">
+            <div ref={painelFichaRef} className="min-w-0 flex-1 lg:overflow-y-auto lg:overscroll-contain">
               {membroSelecionadoId ? (
                 <MembroDetalhe
                   key={membroSelecionadoId}

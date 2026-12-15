@@ -382,6 +382,10 @@ export default function MembroDetalhe({
   const [mensagem, setMensagem] = useState('');
   const [menuAberto, setMenuAberto] = useState(false);
   const [modoEdicao, setModoEdicao] = useState(false);
+  // Volta ao topo da ficha — seja a janela, seja o painel com rolagem própria
+  // (no computador a ficha rola dentro do painel, não na página).
+  const topoRef = useRef<HTMLDivElement>(null);
+  const irParaTopo = () => topoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const [fotoError, setFotoError] = useState(false);
   const [igrejaResumo, setIgrejaResumo] = useState<IgrejaResumo | null>(null);
 
@@ -791,7 +795,7 @@ export default function MembroDetalhe({
         )
       );
       setModoEdicao(false);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      irParaTopo();
       carregarMembro();
       onAtualizado?.();
     } catch (error: any) {
@@ -1060,11 +1064,12 @@ export default function MembroDetalhe({
 
   // ──────────────────────────────────────────────────────────────────────────
   return (
-    <div className={embutido ? '' : 'min-h-screen bg-slate-50'}>
+    <div ref={topoRef} className={embutido ? '' : 'min-h-screen bg-slate-50'}>
       <main className={`${embutido ? '' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8'} ${modoEdicao ? 'pb-32' : ''}`}>
 
-        {/* Cabeçalho: quem é e o que dá para fazer */}
-        <div className="mb-4 rounded-xl border border-slate-200 bg-white p-4">
+        {/* Cabeçalho: quem é e o que dá para fazer. No painel do computador,
+            fica preso no topo enquanto os dados (ou o formulário) rolam. */}
+        <div className={`mb-4 rounded-xl border border-slate-200 bg-white p-4 ${embutido ? 'lg:sticky lg:top-0 lg:z-20 lg:shadow-[0_6px_12px_-8px_rgba(15,23,42,0.25)]' : ''}`}>
           <button
             onClick={voltar}
             className={`-ml-2 -mt-2 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-700 hover:bg-slate-100 ${embutido ? 'lg:hidden' : ''}`}
@@ -1128,7 +1133,7 @@ export default function MembroDetalhe({
                 <MessageSquare className="h-5 w-5" /> {tr('Nota', 'Nota', 'Note')}
               </button>
               <button
-                onClick={() => { setMensagem(''); setModoEdicao(true); }}
+                onClick={() => { setMensagem(''); setModoEdicao(true); irParaTopo(); }}
                 disabled={!dadosAtuais}
                 className={`${botaoAcao} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}
               >
