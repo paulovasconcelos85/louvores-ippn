@@ -2,6 +2,7 @@
 
 import { supabase } from '@/lib/supabase';
 import { buildAuthenticatedHeaders } from '@/lib/auth-headers';
+import { dispararAviso } from '@/lib/web-push-client';
 import { camposDaResposta, type Indisponibilidade, type RespostaEscala } from '@/lib/escalas';
 
 /**
@@ -23,6 +24,8 @@ export async function responderEscala(funcaoIds: string[], resposta: RespostaEsc
 
   if (error) throw error;
   if (!data || data.length === 0) throw new Error('RESPOSTA_NAO_GRAVADA');
+  // "Não posso": a liderança fica sabendo na hora.
+  if (resposta === 'recusado') dispararAviso('/api/push/escala/recusa', { funcao_ids: funcaoIds });
 }
 
 const CAMPOS_INDISPONIBILIDADE = 'id, pessoa_id, data_inicio, data_fim, motivo';

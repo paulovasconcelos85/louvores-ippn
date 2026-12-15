@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { camposDaResposta, indisponiveisNaData, respostaDe, type Indisponibilidade } from '@/lib/escalas';
 import { anexarPessoas, carregarIndisponibilidades } from '@/lib/escalas-client';
+import { dispararAviso } from '@/lib/web-push-client';
 
 interface Tag {
   id: string;
@@ -332,6 +333,8 @@ export default function GerenciarEscalaPage() {
         .eq('igreja_id', igrejaId);
 
       if (error) throw error;
+      // Publicada: quem ainda não foi avisado desta escala recebe a notificação agora.
+      if (status === 'publicada') dispararAviso('/api/push/escala', { escala_id: escalaId });
       
       setMensagem(tr('Alterações salvas!', '¡Cambios guardados!', 'Changes saved!'));
       setMensagemTipo('success');
@@ -566,6 +569,7 @@ export default function GerenciarEscalaPage() {
         throw error;
       }
 
+      if (escala.status === 'publicada') dispararAviso('/api/push/escala', { escala_id: escalaId });
       setMensagem(tr('Escala salva com sucesso!', '¡Escala guardada con éxito!', 'Schedule saved successfully!'));
       setMensagemTipo('success');
       carregarDados();

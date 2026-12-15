@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { getUserPermissionContext } from '@/lib/server-church';
 import { getSupabaseAdmin } from '@/lib/igreja-onboarding';
 import { apiError, apiSuccess } from '@/lib/api-response';
-import { podeGerenciarEscalasComTags, type CargoTipo } from '@/lib/permissions';
+import { ehGestao, podeMontarEscala } from '@/lib/escalas-server';
 
 // Pessoas para montar escalas: só o necessário para escolher quem escalar
 // (nome, foto, telefone e funções). Quem monta escala — inclusive um líder de
@@ -18,24 +18,6 @@ const CATEGORIAS_SO_GESTAO = new Set([
   'lideranca_diacono',
 ]);
 const NOMES_SO_GESTAO = new Set(['Pastor', 'Presbítero', 'Pregação', 'Diácono']);
-const CARGOS_GESTAO = new Set(['superadmin', 'admin', 'pastor', 'presbitero', 'seminarista']);
-
-type Contexto = NonNullable<Awaited<ReturnType<typeof getUserPermissionContext>>>;
-
-// Mesma regra do app e do banco (tem_acesso_louvor_igreja), que é quem grava a
-// escala: cargo de gestão ou liderança do louvor. Só ser músico não basta para
-// mexer nas funções dos outros.
-function podeMontarEscala(ctx: Contexto) {
-  return (
-    ctx.isSuperAdmin ||
-    CARGOS_GESTAO.has(ctx.cargo || '') ||
-    podeGerenciarEscalasComTags((ctx.cargo as CargoTipo | null) || null, ctx.tags)
-  );
-}
-
-function ehGestao(ctx: Contexto) {
-  return ctx.isSuperAdmin || CARGOS_GESTAO.has(ctx.cargo || '');
-}
 
 async function contexto(request: NextRequest, igrejaPreferida: string | null) {
   const ctx = await getUserPermissionContext(igrejaPreferida, request);

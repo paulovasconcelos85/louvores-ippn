@@ -7,6 +7,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useNomeIgreja } from '@/hooks/useNomeIgreja';
 import { supabase } from '@/lib/supabase';
 import { carregarPessoasDasEscalas } from '@/lib/escalas-client';
+import { dispararAviso } from '@/lib/web-push-client';
 import { getStoredChurchId } from '@/lib/church-utils';
 import { mensagemErroAoSalvar } from '@/lib/erro-banco';
 import { getIntlLocale } from '@/i18n/config';
@@ -373,6 +374,7 @@ export default function EscalasPage() {
           .eq('igreja_id', igrejaId);
 
         if (error) throw error;
+        if (status === 'publicada') dispararAviso('/api/push/escala', { escala_id: escalaEditando.id });
         setMensagem(tr('Escala atualizada com sucesso!', '¡Escala actualizada con éxito!', 'Schedule updated successfully!'));
         setMensagemTipo('success');
       } else {

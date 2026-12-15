@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { getAuthenticatedUserFromServerCookies } from '@/lib/server-church';
 import { z } from 'zod';
+import { enviarParaDestinos, iconeDaIgreja, semFalhar, usuariosAcessoComCargo } from '@/lib/web-push-server';
+import { porIdiomaServidor } from '@/lib/push-textos';
 import { lerCorpo, textoObrigatorio, textoOpcional } from '@/lib/validacao';
 
 const supabaseAdmin = createClient<Database>(
@@ -137,6 +139,27 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (pedidoError) throw pedidoError;
+
+    // Avisa na hora quem cuida dos pedidos nesta igreja.
+    await semFalhar('pedido pastoral', async () => {
+      const destinatarios = await usuariosAcessoComCargo(igrejaId, ['pastor', 'seminarista', 'superadmin']);
+      const tipo = (idioma: 'pt' | 'es' | 'en') =>
+        categoria === 'oracao'
+          ? porIdiomaServidor(idioma, 'Novo pedido de oração', 'Nuevo pedido de oración', 'New prayer request')
+          : categoria === 'aconselhamento'
+            ? porIdiomaServidor(idioma, 'Novo pedido de aconselhamento', 'Nuevo pedido de consejería', 'New counseling request')
+            : categoria === 'visita'
+              ? porIdiomaServidor(idioma, 'Novo pedido de visita', 'Nuevo pedido de visita', 'New visit request')
+              : porIdiomaServidor(idioma, 'Nova mensagem para o pastor', 'Nuevo mensaje para el pastor', 'New message for the pastor');
+      const icone = await iconeDaIgreja(igrejaId);
+      await enviarParaDestinos({ usuarioAcessoIds: destinatarios }, (idioma) => ({
+        titulo: tipo(idioma),
+        corpo: [nomeSolicitante, assunto].filter(Boolean).join(' · '),
+        url: '/admin/pedidos-pastorais',
+        tag: `pedido-${pedido.id}`,
+        icone,
+      }));
+    });
 
     return NextResponse.json({
       success: true,

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { lerCorpo, textoObrigatorio, textoOpcional } from '@/lib/validacao';
+import { enviarParaSuperadmins, semFalhar } from '@/lib/web-push-server';
 
 let supabaseAdmin: SupabaseClient<Database> | null = null;
 
@@ -56,6 +57,15 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) throw error;
+
+    await semFalhar('lead', () =>
+      enviarParaSuperadmins({
+        titulo: 'Novo lead no OIKOS',
+        corpo: [nome, igreja, funcao].filter(Boolean).join(' · '),
+        url: '/admin/oikos-leads',
+        tag: `lead-${data.id}`,
+      })
+    );
 
     return NextResponse.json({ success: true, lead: data });
   } catch (error: any) {

@@ -28,11 +28,11 @@ import { CHURCH_STORAGE_KEY, getStoredChurchId } from '@/lib/church-utils';
 import { buildAuthenticatedHeaders } from '@/lib/auth-headers';
 import { resolveApiErrorMessage } from '@/lib/api-feedback';
 import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
 import PerfilRepertorioResumo from '@/components/PerfilRepertorioResumo';
 import PrimeirosPassos from '@/components/PrimeirosPassos';
 import VersiculoDoDia from '@/components/VersiculoDoDia';
 import { MinhasProximasEscalas } from '@/components/escalas/MinhasProximasEscalas';
+import { AtivarNotificacoes } from '@/components/notificacoes/AtivarNotificacoes';
 import { useAcessoFinancas } from '@/hooks/useAcessoFinancas';
 
 interface Atalho {
@@ -278,6 +278,7 @@ export default function AdminPage() {
 
         <div className="space-y-2">
           {user ? <MinhasProximasEscalas user={user} igrejaId={igrejaAtual?.id || getStoredChurchId()} /> : null}
+          {user ? <AtivarNotificacoes igrejaId={igrejaAtual?.id || getStoredChurchId()} /> : null}
 
           {!boasVindas ? primeirosPassos : null}
           <VersiculoDoDia locale={locale} variante="painel" />

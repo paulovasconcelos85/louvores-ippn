@@ -42,6 +42,7 @@ import ConfissaoDoDia from '@/components/ConfissaoDoDia';
 import { lembrarBoletim } from '@/components/VoltarBoletim';
 import { porIdioma } from '@/i18n/por-idioma';
 import AcessibilidadeBoletim from '@/components/AcessibilidadeBoletim';
+import { AvisoDoBoletim } from '@/components/notificacoes/AvisoDoBoletim';
 import { useLeitorVoz } from '@/hooks/useLeitorVoz';
 import { TAMANHOS_LETRA, usePreferenciasLeitura } from '@/hooks/usePreferenciasLeitura';
 import { leitura } from '@/lib/fonts';
@@ -1953,6 +1954,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                         <ScrollText className="h-5 w-5 flex-shrink-0" aria-hidden />
                       </Link>
                     ) : null}
+                    <AvisoDoBoletim igrejaId={igrejaSelecionada?.id || null} className={`${linkCanal} disabled:opacity-60`} classeDica="py-3 text-[20px] italic text-[#5a4030]" />
                     {podeInstalar ? (
                       <button type="button" onClick={instalarApp} className={linkCanal}>
                         {tr('Instalar app', 'Instalar app', 'Install app')}

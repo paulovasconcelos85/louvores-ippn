@@ -18,6 +18,8 @@ import { agruparItensLiturgia } from './_lib/boletim';
 import { EditorBoletimDoDiaModal } from './_components/EditorBoletimDoDiaModal';
 import { EditorLiturgia } from './_components/EditorLiturgia';
 import { CultoCard } from './_components/CultoCard';
+import { AvisarIgreja } from '@/components/notificacoes/AvisarIgreja';
+import { dataLocalISO } from '@/lib/escalas';
 
 export default function CultosPage() {
   const router = useRouter();
@@ -40,6 +42,8 @@ export default function CultosPage() {
   const [podeHaverMaisAnteriores, setPodeHaverMaisAnteriores] = useState(false);
   const [carregandoAnteriores, setCarregandoAnteriores] = useState(false);
   const isLideranca = permissoes.podeEditarLiturgiaCompleta;
+  // Avisar a igreja só faz sentido para boletim de hoje em diante.
+  const hojeLocal = dataLocalISO();
   const totalLoading = loading || permLoading;
   const gruposCultos = useMemo(() => buildCultoDayGroups(cultos), [cultos]);
 
@@ -781,12 +785,17 @@ export default function CultosPage() {
                 </div>
 
                 {isLideranca && (
-                  <button
-                    onClick={() => { setNovoDiaInicial(grupo.dia); setEditando('novo'); }}
-                    className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-100"
-                  >
-                    {tr('+ Nova liturgia neste dia', '+ Nueva liturgia en este día', '+ New order of service on this day')}
-                  </button>
+                  <div className="flex flex-wrap items-start gap-2">
+                    {grupo.dia >= hojeLocal && getStoredChurchId() ? (
+                      <AvisarIgreja igrejaId={getStoredChurchId()!} dia={grupo.dia} />
+                    ) : null}
+                    <button
+                      onClick={() => { setNovoDiaInicial(grupo.dia); setEditando('novo'); }}
+                      className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700 transition-colors hover:bg-emerald-100"
+                    >
+                      {tr('+ Nova liturgia neste dia', '+ Nueva liturgia en este día', '+ New order of service on this day')}
+                    </button>
+                  </div>
                 )}
               </div>
 

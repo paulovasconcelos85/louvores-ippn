@@ -660,6 +660,72 @@ export type Database = {
           },
         ]
       }
+      web_push_avisos_enviados: {
+        Row: {
+          chave: string
+          criado_em: string
+        }
+        Insert: {
+          chave: string
+          criado_em?: string
+        }
+        Update: {
+          chave?: string
+          criado_em?: string
+        }
+        Relationships: []
+      }
+      web_push_inscricoes: {
+        Row: {
+          atualizado_em: string
+          auth: string
+          auth_user_id: string | null
+          criado_em: string
+          eh_superadmin: boolean
+          endpoint: string
+          id: string
+          igreja_id: string | null
+          locale: string
+          p256dh: string
+          pessoa_id: string | null
+          receber_boletim: boolean
+          user_agent: string | null
+          usuario_acesso_id: string | null
+        }
+        Insert: {
+          atualizado_em?: string
+          auth: string
+          auth_user_id?: string | null
+          criado_em?: string
+          eh_superadmin?: boolean
+          endpoint: string
+          id?: string
+          igreja_id?: string | null
+          locale?: string
+          p256dh: string
+          pessoa_id?: string | null
+          receber_boletim?: boolean
+          user_agent?: string | null
+          usuario_acesso_id?: string | null
+        }
+        Update: {
+          atualizado_em?: string
+          auth?: string
+          auth_user_id?: string | null
+          criado_em?: string
+          eh_superadmin?: boolean
+          endpoint?: string
+          id?: string
+          igreja_id?: string | null
+          locale?: string
+          p256dh?: string
+          pessoa_id?: string | null
+          receber_boletim?: boolean
+          user_agent?: string | null
+          usuario_acesso_id?: string | null
+        }
+        Relationships: []
+      }
       eventos: {
         Row: {
           ativo: boolean

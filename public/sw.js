@@ -76,3 +76,41 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(redePrimeiro(request));
   }
 });
+
+// Notificações (Web Push): escala, boletim, pedidos e leads.
+self.addEventListener('push', (event) => {
+  let aviso = {};
+  try {
+    aviso = event.data ? event.data.json() : {};
+  } catch {
+    aviso = { titulo: event.data ? event.data.text() : '' };
+  }
+  const titulo = aviso.titulo || 'OIKOS';
+  event.waitUntil(
+    self.registration.showNotification(titulo, {
+      body: aviso.corpo || '',
+      icon: aviso.icone || '/favicon.ico',
+      tag: aviso.tag || undefined,
+      renotify: Boolean(aviso.tag),
+      data: { url: aviso.url || '/' },
+    })
+  );
+});
+
+// Ao tocar: reaproveita uma aba do app já aberta, ou abre uma nova.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const destino = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const abas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const aba of abas) {
+        if (new URL(aba.url).origin === self.location.origin && 'navigate' in aba) {
+          await aba.focus();
+          return aba.navigate(destino);
+        }
+      }
+      return self.clients.openWindow(destino);
+    })()
+  );
+});
