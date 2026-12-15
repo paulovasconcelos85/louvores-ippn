@@ -548,19 +548,34 @@ export default function GerenciarEscalaPage() {
         .eq('escala_id', escalaId);
       if (anterioresError) throw anterioresError;
 
-      const payload = escala.escalas_funcoes.map(f => ({
+      // O banco não aceita duas pessoas na mesma função com a mesma posição
+      // (escala, função, ordem): numera 1, 2, 3... dentro de cada função.
+      const posicaoNaFuncao = new Map<string, number>();
+      const payload = escala.escalas_funcoes.map(f => {
+        const ordem = (posicaoNaFuncao.get(f.tags_funcoes.id) || 0) + 1;
+        posicaoNaFuncao.set(f.tags_funcoes.id, ordem);
+        return {
         escala_id: escalaId,
         igreja_id: igrejaId,
         pessoa_id: f.pessoas.id,
         tag_id: f.tags_funcoes.id,
-        ordem: f.ordem,
+        ordem,
         confirmado: respostaDe(f) === 'confirmado',
         status: respostaDe(f),
         observacoes: f.observacoes ?? null,
-      }));
+        };
+      });
 
-      const { error: deleteError } = await supabase.from('escalas_funcoes').delete().eq('escala_id', escalaId);
+      const { data: apagadas, error: deleteError } = await supabase
+        .from('escalas_funcoes')
+        .delete()
+        .eq('escala_id', escalaId)
+        .select('id');
       if (deleteError) throw deleteError;
+      // Sem permissão o banco não apaga nada e também não dá erro: avisa claramente.
+      if ((anteriores?.length || 0) > 0 && (apagadas?.length || 0) === 0) {
+        throw new Error('SEM_PERMISSAO_EQUIPE');
+      }
 
       const { error } = await supabase.from('escalas_funcoes').insert(payload);
       if (error) {
@@ -573,8 +588,13 @@ export default function GerenciarEscalaPage() {
       setMensagem(tr('Escala salva com sucesso!', '¡Escala guardada con éxito!', 'Schedule saved successfully!'));
       setMensagemTipo('success');
       carregarDados();
-    } catch {
-      setMensagem(tr('Erro ao salvar escala', 'Error al guardar la escala', 'Error saving schedule'));
+    } catch (erro) {
+      console.error('Erro ao salvar escala:', erro);
+      setMensagem(
+        erro instanceof Error && erro.message === 'SEM_PERMISSAO_EQUIPE'
+          ? tr('Você não tem permissão para alterar a equipe desta escala.', 'No tienes permiso para cambiar el equipo de esta escala.', "You don't have permission to change this schedule's team.")
+          : tr('Erro ao salvar escala', 'Error al guardar la escala', 'Error saving schedule')
+      );
       setMensagemTipo('error');
     } finally {
       setSalvando(false);
