@@ -10,9 +10,24 @@ export function useAuth() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // O Supabase avisa de novo a cada volta à aba e a cada renovação da sessão,
+    // sempre com um objeto novo. Se é a mesma pessoa, sem mudança nos dados,
+    // mantém o objeto: senão as telas recarregam tudo (e o editor perde o que
+    // ainda não foi salvo) só por voltar ao app.
+    const atualizar = (proximo: User | null) =>
+      setUser((atual) =>
+        atual &&
+        proximo &&
+        atual.id === proximo.id &&
+        atual.email === proximo.email &&
+        atual.updated_at === proximo.updated_at
+          ? atual
+          : proximo
+      );
+
     // Verificar sessão atual
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
+      atualizar(session?.user ?? null);
       setLoading(false);
     });
 
@@ -20,7 +35,7 @@ export function useAuth() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+      atualizar(session?.user ?? null);
       setLoading(false);
     });
 
