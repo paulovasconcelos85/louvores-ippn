@@ -1,6 +1,8 @@
 // Regras e rótulos das escalas, usados por todas as telas: a central de
 // escalas, o painel do músico, o editor da liderança e a página da escala.
 
+import { nomePublico } from '@/lib/nome-publico';
+
 export type RespostaEscala = 'confirmado' | 'recusado' | 'pendente';
 
 type Traduzir = (pt: string, es: string, en: string) => string;
@@ -149,4 +151,66 @@ export function proximosDomingos(quantos: number, a_partir: Date = new Date()): 
 export function dataDeISO(data: string): Date {
   const [a, m, d] = data.split('-').map(Number);
   return new Date(a, m - 1, d);
+}
+
+/**
+ * A escala como mensagem de WhatsApp: curta, em negrito onde importa, e só
+ * com quem não recusou. Uma pessoa com duas funções aparece numa linha só.
+ */
+/** "Domingo, 20 de dezembro" (com maiúscula inicial). */
+export function diaPorExtenso(dataISO: string, intlLocale: string): string {
+  const dia = dataDeISO(dataISO).toLocaleDateString(intlLocale, { weekday: 'long', day: 'numeric', month: 'long' });
+  return dia.charAt(0).toUpperCase() + dia.slice(1);
+}
+
+/**
+ * A equipe como vai para o grupo: por área, cada pessoa uma vez (com todos os
+ * papéis), pelo apelido ou só o primeiro nome, sem quem avisou que não pode.
+ */
+export function equipeParaMostrar(
+  funcoes: Array<{
+    status?: string | null;
+    confirmado?: boolean | null;
+    pessoas: { id?: string; nome: string; apelido?: string | null };
+    tags_funcoes: { nome: string; categoria: string; ordem?: number | null };
+  }>
+): Array<{ categoria: string; pessoas: Array<{ nome: string; papeis: string[] }> }> {
+  return agruparPorArea(funcoes.filter((f) => respostaDe(f) !== 'recusado')).map(({ categoria, funcoes: daArea }) => {
+    const porPessoa = new Map<string, { nome: string; papeis: string[] }>();
+    for (const f of daArea) {
+      const chave = f.pessoas.id || f.pessoas.nome;
+      const item = porPessoa.get(chave) || { nome: nomePublico(f.pessoas), papeis: [] };
+      if (!item.papeis.includes(f.tags_funcoes.nome)) item.papeis.push(f.tags_funcoes.nome);
+      porPessoa.set(chave, item);
+    }
+    return { categoria, pessoas: [...porPessoa.values()] };
+  });
+}
+
+export function textoEscalaWhatsApp(
+  escala: { titulo: string; data: string; hora_inicio: string | null; observacoes?: string | null },
+  funcoes: Array<{
+    status?: string | null;
+    confirmado?: boolean | null;
+    pessoas: { id?: string; nome: string; apelido?: string | null };
+    tags_funcoes: { nome: string; categoria: string; ordem?: number | null };
+  }>,
+  opcoes: { tr: Traduzir; intlLocale: string; nomeIgreja?: string | null; link?: string | null }
+): string {
+  const { tr, intlLocale } = opcoes;
+  const linhas = [
+    `*${escala.titulo}*`,
+    `📅 ${diaPorExtenso(escala.data, intlLocale)}${escala.hora_inicio ? ` · ${horaCurta(escala.hora_inicio)}` : ''}`,
+  ];
+
+  // Linhas curtas, sem traços de separação: no celular nada quebra.
+  for (const { categoria, pessoas } of equipeParaMostrar(funcoes)) {
+    linhas.push('', `*${rotuloCategoria(categoria, tr)}*`);
+    for (const { nome, papeis } of pessoas) linhas.push(`• ${nome} · ${papeis.join(', ')}`);
+  }
+
+  if (escala.observacoes?.trim()) linhas.push('', `📝 ${escala.observacoes.trim()}`);
+  if (opcoes.link) linhas.push('', `${tr('Confirme aqui', 'Confirma aquí', 'Confirm here')}: ${opcoes.link}`);
+  if (opcoes.nomeIgreja) linhas.push('', `_${opcoes.nomeIgreja}_`);
+  return linhas.join('\n');
 }

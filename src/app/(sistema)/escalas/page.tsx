@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Clock3,
   Loader2,
+  MessageCircle,
   Pencil,
   Plus,
   UserX,
@@ -35,10 +36,15 @@ import {
   resumoRespostas,
   rotuloCategoria,
   rotuloTipoCulto,
+  textoEscalaWhatsApp,
   type Indisponibilidade,
   type RespostaEscala as Resposta,
 } from '@/lib/escalas';
-import { carregarIndisponibilidades, carregarPessoasDasEscalas } from '@/lib/escalas-client';
+import { abrirWhatsApp, carregarIndisponibilidades, carregarPessoasDasEscalas } from '@/lib/escalas-client';
+import { useNomeIgreja } from '@/hooks/useNomeIgreja';
+import { NovaEscala } from '@/components/escalas/NovaEscala';
+import { FolhaDaEscala } from '@/components/escalas/FolhaDaEscala';
+import { nomePublico } from '@/lib/nome-publico';
 import { RespostaEscala } from '@/components/escalas/RespostaEscala';
 import { MinhaDisponibilidade } from '@/components/escalas/MinhaDisponibilidade';
 import { DisponibilidadeDaEquipe } from '@/components/escalas/DisponibilidadeDaEquipe';
@@ -50,7 +56,7 @@ interface FuncaoNaEscala {
   status: string | null;
   observacoes: string | null;
   tags_funcoes: { id: string; nome: string; categoria: string; cor: string | null; icone: string | null; ordem: number | null };
-  pessoas: { id: string; nome: string; foto_url: string | null };
+  pessoas: { id: string; nome: string; apelido: string | null; foto_url: string | null };
 }
 
 interface EscalaDoMes {
@@ -89,6 +95,26 @@ export default function EscalasPage() {
   const [ausencias, setAusencias] = useState<Indisponibilidade[]>([]);
   const hoje = dataLocalISO();
   const igrejaId = getStoredChurchId();
+  const nomeIgreja = useNomeIgreja();
+  const [novaAberta, setNovaAberta] = useState(false);
+  const [folha, setFolha] = useState<EscalaDoMes | null>(null);
+
+  // Links antigos (/admin/escalas?nova=1) chegam aqui já abrindo a criação.
+  useEffect(() => {
+    if (!lidera || !new URLSearchParams(window.location.search).has('nova')) return;
+    window.history.replaceState(null, '', '/escalas');
+    setNovaAberta(true);
+  }, [lidera]);
+
+  const compartilhar = (escala: EscalaDoMes) =>
+    abrirWhatsApp(
+      textoEscalaWhatsApp(escala, escala.escalas_funcoes, {
+        tr,
+        intlLocale,
+        nomeIgreja,
+        link: `${window.location.origin}/escalas`,
+      })
+    );
 
   useEffect(() => {
     if (authLoading || permLoading) return;
@@ -232,13 +258,14 @@ export default function EscalasPage() {
         <div className="mb-4 flex items-center gap-3">
           <h1 className="mr-auto text-2xl font-bold text-slate-900">{tr('Escalas', 'Escalas', 'Schedules')}</h1>
           {lidera && (
-            <Link
-              href="/admin/escalas?nova=1"
+            <button
+              type="button"
+              onClick={() => setNovaAberta(true)}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800"
             >
               <Plus className="h-4 w-4" />
               {tr('Nova escala', 'Nueva escala', 'New schedule')}
-            </Link>
+            </button>
           )}
         </div>
 
@@ -324,9 +351,9 @@ export default function EscalasPage() {
                 </button>
               </div>
             ) : lidera ? (
-              <Link href="/admin/escalas?nova=1" className="mt-3 inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">
+              <button type="button" onClick={() => setNovaAberta(true)} className="mt-3 inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">
                 {tr('Criar uma escala', 'Crear una escala', 'Create a schedule')}
-              </Link>
+              </button>
             ) : null}
           </div>
         ) : (
@@ -349,6 +376,7 @@ export default function EscalasPage() {
                       fora={lidera ? indisponiveisNaData(ausencias, data) : undefined}
                       tr={tr}
                       onResponder={(ids, resposta, motivo) => aoResponder(escala.id, ids, resposta, motivo)}
+                      onCompartilhar={() => setFolha(escala)}
                     />
                   ))}
                 </div>
@@ -357,14 +385,20 @@ export default function EscalasPage() {
           </div>
         )}
 
-        {lidera && (
-          <p className="mt-8 text-center text-sm">
-            <Link href="/admin/escalas" className="inline-flex min-h-11 items-center px-3 text-slate-500 underline-offset-2 hover:text-slate-700 hover:underline">
-              {tr('Lista de gestão: apagar, compartilhar no WhatsApp', 'Lista de gestión: borrar, compartir en WhatsApp', 'Management list: delete, share on WhatsApp')}
-            </Link>
-          </p>
-        )}
       </main>
+      {folha && (
+        <FolhaDaEscala
+          escala={folha}
+          nomeIgreja={nomeIgreja}
+          intlLocale={intlLocale}
+          tr={tr}
+          onEnviarTexto={() => compartilhar(folha)}
+          onFechar={() => setFolha(null)}
+        />
+      )}
+      {novaAberta && igrejaId && user && (
+        <NovaEscala igrejaId={igrejaId} userId={user.id} onFechar={() => setNovaAberta(false)} />
+      )}
     </div>
   );
 }
@@ -378,6 +412,7 @@ function CartaoEscala({
   fora,
   tr,
   onResponder,
+  onCompartilhar,
 }: {
   escala: EscalaDoMes;
   minhas: FuncaoNaEscala[];
@@ -388,6 +423,7 @@ function CartaoEscala({
   fora?: Map<string, Indisponibilidade>;
   tr: (pt: string, es: string, en: string) => string;
   onResponder: (funcaoIds: string[], resposta: Resposta, motivo: string | null) => void;
+  onCompartilhar: () => void;
 }) {
   const [equipeAberta, setEquipeAberta] = useState(false);
   const estouNela = minhas.length > 0;
@@ -427,9 +463,9 @@ function CartaoEscala({
             <p className="mt-1 flex items-start gap-1.5 rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-800">
               <UserX className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {tr(
-                `Avisou que não pode neste dia: ${conflitos.map((p) => p.nome.split(' ')[0]).join(', ')}`,
-                `Avisó que no puede este día: ${conflitos.map((p) => p.nome.split(' ')[0]).join(', ')}`,
-                `Said they can't make this day: ${conflitos.map((p) => p.nome.split(' ')[0]).join(', ')}`
+                `Avisou que não pode neste dia: ${conflitos.map(nomePublico).join(', ')}`,
+                `Avisó que no puede este día: ${conflitos.map(nomePublico).join(', ')}`,
+                `Said they can't make this day: ${conflitos.map(nomePublico).join(', ')}`
               )}
             </p>
           )}
@@ -462,7 +498,7 @@ function CartaoEscala({
             >
               <span className="min-w-0 flex-1 truncate">
                 <span className="font-medium text-slate-800">{tr('Equipe', 'Equipo', 'Team')}:</span>{' '}
-                {pessoasUnicas.map((p) => p.nome.split(' ')[0]).join(', ')}
+                {pessoasUnicas.map(nomePublico).join(', ')}
               </span>
               <ChevronDown className="h-4 w-4 shrink-0" />
             </button>
@@ -479,7 +515,7 @@ function CartaoEscala({
                           <IconeResposta resposta={resposta} tr={tr} />
                           <span className="min-w-0 flex-1">
                             <span className={`font-medium ${resposta === 'recusado' ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                              {f.pessoas.nome}
+                              {nomePublico(f.pessoas)}
                             </span>{' '}
                             <span className="text-slate-500">· {f.tags_funcoes.nome}</span>
                             {lidera && resposta === 'recusado' && f.observacoes && (
@@ -511,8 +547,16 @@ function CartaoEscala({
         </div>
       )}
 
-      {lidera && (
-        <div className="flex border-t border-slate-100">
+      <div className="flex divide-x divide-slate-100 border-t border-slate-100">
+        <button
+          type="button"
+          onClick={onCompartilhar}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+        >
+          <MessageCircle className="h-4 w-4" />
+          {tr('Compartilhar', 'Compartir', 'Share')}
+        </button>
+        {lidera && (
           <Link
             href={`/admin/escalas/${escala.id}`}
             className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
@@ -520,8 +564,8 @@ function CartaoEscala({
             <Pencil className="h-4 w-4" />
             {escala.escalas_funcoes.length === 0 ? tr('Montar equipe', 'Armar equipo', 'Build team') : tr('Editar equipe', 'Editar equipo', 'Edit team')}
           </Link>
-        </div>
-      )}
+        )}
+      </div>
     </article>
   );
 }

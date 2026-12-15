@@ -26,11 +26,11 @@ import {
   UserPlus,
   AlertCircle,
   Search,
-  Image as ImageIcon,
+  MessageCircle,
   XCircle,
 } from 'lucide-react';
-import { camposDaResposta, indisponiveisNaData, respostaDe, type Indisponibilidade } from '@/lib/escalas';
-import { anexarPessoas, carregarIndisponibilidades } from '@/lib/escalas-client';
+import { camposDaResposta, indisponiveisNaData, respostaDe, textoEscalaWhatsApp, type Indisponibilidade } from '@/lib/escalas';
+import { abrirWhatsApp, anexarPessoas, carregarIndisponibilidades } from '@/lib/escalas-client';
 import { dispararAviso } from '@/lib/web-push-client';
 
 interface Tag {
@@ -175,14 +175,6 @@ export default function GerenciarEscalaPage() {
   );
   const formatarDataCompleta = useCallback(
     (value: string) => new Date(value + 'T00:00:00').toLocaleDateString(intlLocale),
-    [intlLocale]
-  );
-  const formatarDataLonga = useCallback(
-    (value: string) =>
-      new Date(value + 'T00:00:00').toLocaleDateString(intlLocale, {
-        day: '2-digit',
-        month: 'long',
-      }),
     [intlLocale]
   );
 
@@ -487,48 +479,44 @@ export default function GerenciarEscalaPage() {
     return todasTags.filter(tag => tag.categoria === categoria);
   };
 
-  // 🎨 Gerar imagem da escala para WhatsApp
-  const gerarImagemEscala = () => {
+  // Compartilhar no WhatsApp: o mesmo texto da central de escalas.
+  const compartilharEscala = () => {
     if (!escala) return;
+    abrirWhatsApp(
+      textoEscalaWhatsApp(escala, escala.escalas_funcoes, {
+        tr,
+        intlLocale,
+        nomeIgreja,
+        link: `${window.location.origin}/escalas`,
+      })
+    );
+  };
 
-    const dataFormatada = formatarDataLonga(escala.data);
-
-    let texto = `📅 ${escala.titulo.toUpperCase()}\n`;
-    texto += `${tr('DATA', 'FECHA', 'DATE')}: ${dataFormatada.toUpperCase()}\n`;
-    texto += `${tr('HORÁRIO', 'HORARIO', 'TIME')}: ${escala.hora_inicio}\n`;
-    texto += `\n${'═'.repeat(30)}\n\n`;
-
-    const grupos = agruparPorCategoria();
-    const categoriasOrdenadas = Object.keys(grupos).sort((a, b) => {
-      const ordemA = CATEGORIAS_MUSICAIS[a as keyof typeof CATEGORIAS_MUSICAIS]?.ordem || 999;
-      const ordemB = CATEGORIAS_MUSICAIS[b as keyof typeof CATEGORIAS_MUSICAIS]?.ordem || 999;
-      return ordemA - ordemB;
-    });
-
-    categoriasOrdenadas.forEach(cat => {
-      const funcoes = grupos[cat];
-
-      texto += `${getCategoriaNome(cat)}\n`;
-      funcoes.forEach(func => {
-        texto += `  • ${func.pessoas.nome} - ${func.tags_funcoes.nome}\n`;
-      });
-      texto += `\n`;
-    });
-
-    texto += `${'═'.repeat(30)}\n`;
-    if (nomeIgreja) texto += `${nomeIgreja}\n`;
-
-    navigator.clipboard.writeText(texto);
-    
-    const url = `https://wa.me/?text=${encodeURIComponent(texto)}`;
-    window.open(url, '_blank');
-    
-    setMensagem(tr('✅ Escala copiada! Abrindo WhatsApp...', '✅ ¡Escala copiada! Abriendo WhatsApp...', '✅ Schedule copied! Opening WhatsApp...'));
-    setMensagemTipo('success');
-    setTimeout(() => {
-      setMensagem('');
-      setMensagemTipo(null);
-    }, 3000);
+  // Apagar a escala (a equipe vai junto). Só pela confirmação.
+  const apagarEscala = async () => {
+    if (!escala) return;
+    if (!confirm(tr(
+      `Apagar a escala "${escala.titulo}"? Isso não pode ser desfeito.`,
+      `¿Borrar la escala "${escala.titulo}"? No se puede deshacer.`,
+      `Delete the schedule "${escala.titulo}"? This cannot be undone.`
+    ))) return;
+    setSalvando(true);
+    try {
+      const { data: apagada, error } = await supabase
+        .from('escalas')
+        .delete()
+        .eq('id', escalaId)
+        .eq('igreja_id', getStoredChurchId() || '')
+        .select('id');
+      if (error) throw error;
+      if (!apagada || apagada.length === 0) throw new Error('SEM_PERMISSAO');
+      router.push('/escalas');
+    } catch (erro) {
+      console.error('Erro ao apagar escala:', erro);
+      setMensagem(tr('Não foi possível apagar a escala.', 'No se pudo borrar la escala.', 'Could not delete the schedule.'));
+      setMensagemTipo('error');
+      setSalvando(false);
+    }
   };
 
   const salvarEscalaCompleta = async () => {
@@ -657,10 +645,10 @@ export default function GerenciarEscalaPage() {
             </button>
             
             <button
-              onClick={gerarImagemEscala}
+              onClick={compartilharEscala}
               className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center gap-2"
             >
-              <ImageIcon size={18} />
+              <MessageCircle size={18} />
               <span>{tr('Compartilhar', 'Compartir', 'Share')}</span>
             </button>
           </div>
@@ -923,7 +911,16 @@ export default function GerenciarEscalaPage() {
           </div>
         </div>
         
-        <div className="flex justify-end pt-8">
+        <div className="flex flex-col-reverse items-stretch gap-3 pt-8 sm:flex-row sm:items-center sm:justify-between">
+          <button
+            type="button"
+            onClick={() => void apagarEscala()}
+            disabled={salvando}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+          >
+            <Trash2 size={16} />
+            {tr('Apagar escala', 'Borrar escala', 'Delete schedule')}
+          </button>
           <button
             onClick={salvarEscalaCompleta}
             disabled={salvando}

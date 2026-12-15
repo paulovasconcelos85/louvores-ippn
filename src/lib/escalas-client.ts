@@ -127,3 +127,8 @@ export async function anexarPessoas<F extends { pessoa_id: string | null }>(
     return pessoa ? [{ ...f, pessoas: pessoa }] : [];
   });
 }
+
+/** Abre o WhatsApp com o texto pronto (no celular, o próprio app). */
+export function abrirWhatsApp(texto: string) {
+  window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, '_blank', 'noopener');
+}

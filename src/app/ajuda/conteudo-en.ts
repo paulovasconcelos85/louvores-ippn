@@ -107,13 +107,13 @@ export const SECOES_EN: Secao[] = [
     id: 'escalas',
     titulo: 'Worship and volunteer schedules',
     resumo: 'Who plays, sings and serves at each service, and whether each person has confirmed.',
-    onde: { rotulo: 'Dashboard → Schedules', href: '/admin/escalas' },
+    onde: { rotulo: 'Menu → Schedules', href: '/escalas' },
     blocos: [
       {
         tipo: 'passos',
         itens: [
-          'Open “Schedules” and create a schedule for the service date.',
-          'Link it to an existing bulletin, or let the system create a new one with your default order of service.',
+          'Open “Schedules” and tap “New schedule”: pick the service, the day and the time.',
+          'A schedule does not depend on a bulletin: if there is one on the same day, it shows up alongside it.',
           'Add the people and the role of each one (vocals, guitar, sound, slides…). Roles come from the skills set up under People.',
           'Change the status to “Published” when it is ready; until then only the leadership can see it.',
           'Use “Share on WhatsApp”: the schedule comes out formatted, ready to paste into your group chat.',

@@ -107,13 +107,13 @@ export const SECOES_ES: Secao[] = [
     id: 'escalas',
     titulo: 'Turnos de alabanza y servicio',
     resumo: 'Quién toca, canta y sirve en cada culto, y la confirmación de cada uno.',
-    onde: { rotulo: 'Panel → Turnos', href: '/admin/escalas' },
+    onde: { rotulo: 'Menú → Turnos', href: '/escalas' },
     blocos: [
       {
         tipo: 'passos',
         itens: [
-          'Abre “Turnos” y crea un turno para la fecha del culto.',
-          'Vincúlalo a un boletín existente o deja que el sistema cree uno nuevo con la liturgia predeterminada.',
+          'Abre “Turnos” y toca “Nueva escala”: elige el culto, el día y la hora.',
+          'El turno no depende del boletín: si hay un boletín el mismo día, aparece junto a él.',
           'Agrega a las personas y la función de cada una (voz, guitarra, sonido, proyección…). Las funciones vienen de las habilidades registradas en Personas.',
           'Cambia el estado a “Publicado” cuando esté listo; antes de eso solo lo ve el liderazgo.',
           'Usa “Compartir por WhatsApp”: el turno sale con formato, listo para pegar en el grupo.',

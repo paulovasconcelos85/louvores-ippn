@@ -125,13 +125,13 @@ export const SECOES_PT: Secao[] = [
     id: 'escalas',
     titulo: 'Escalas de louvor e serviço',
     resumo: 'Quem toca, canta e serve em cada culto — e a confirmação de cada um.',
-    onde: { rotulo: 'Painel → Escalas', href: '/admin/escalas' },
+    onde: { rotulo: 'Menu → Escalas', href: '/escalas' },
     blocos: [
       {
         tipo: 'passos',
         itens: [
-          'Abra “Escalas” e crie uma escala para a data do culto.',
-          'Vincule a um boletim existente ou deixe o sistema criar um novo com a liturgia padrão.',
+          'Abra “Escalas” e toque em “Nova escala”: escolha o culto, o dia e a hora.',
+          'A escala não depende do boletim: se houver boletim no mesmo dia, ela aparece junto dele.',
           'Adicione as pessoas e a função de cada uma (vocal, violão, som, projeção…). As funções vêm das habilitações cadastradas em Pessoas.',
           'Mude o status para “Publicada” quando estiver pronta — antes disso só a liderança vê.',
           'Use “Compartilhar no WhatsApp”: a escala sai formatada, pronta para colar no grupo.',

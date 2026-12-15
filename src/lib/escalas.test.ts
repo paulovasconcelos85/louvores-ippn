@@ -10,6 +10,7 @@ import {
   limitesDoMes,
   respostaDe,
   resumoRespostas,
+  textoEscalaWhatsApp,
 } from '@/lib/escalas';
 
 describe('respostaDe', () => {
@@ -92,5 +93,47 @@ describe('indisponibilidade', () => {
     expect(proximosDomingos(3, new Date(2026, 11, 15))).toEqual(['2026-12-20', '2026-12-27', '2027-01-03']);
     // Num domingo, conta o próprio dia.
     expect(proximosDomingos(1, new Date(2026, 11, 20, 18))).toEqual(['2026-12-20']);
+  });
+});
+
+describe('textoEscalaWhatsApp', () => {
+  const tr = (pt: string) => pt;
+  const funcao = (id: string, nome: string, papel: string, categoria: string, status = 'pendente') => ({
+    status,
+    pessoas: { id, nome },
+    tags_funcoes: { nome: papel, categoria, ordem: 0 },
+  });
+
+  it('junta os papéis de cada pessoa, tira quem recusou e fecha com link e igreja', () => {
+    const texto = textoEscalaWhatsApp(
+      { titulo: 'Culto da manhã', data: '2026-12-20', hora_inicio: '09:00:00', observacoes: ' Ensaio às 8h ' },
+      [
+        funcao('a', 'Ana Paula Souza', 'Back vocal', 'louvor_vocal'),
+        funcao('a', 'Ana Paula Souza', 'Violão', 'louvor_vocal'),
+        funcao('b', 'Bruno', 'Back vocal', 'louvor_vocal', 'recusado'),
+      ],
+      { tr, intlLocale: 'pt-BR', nomeIgreja: 'IPPN', link: 'https://exemplo.com/escalas' }
+    );
+    expect(texto.split('\n')[0]).toBe('*Culto da manhã*');
+    expect(texto).toContain(' · 09:00');
+    expect(texto).toContain('• Ana · Back vocal, Violão');
+    expect(texto).not.toContain('Bruno');
+    expect(texto).toContain('📝 Ensaio às 8h');
+    expect(texto).toContain('Confirme aqui: https://exemplo.com/escalas');
+    expect(texto.endsWith('_IPPN_')).toBe(true);
+  });
+
+  it('usa o apelido quando há, senão só o primeiro nome', () => {
+    const texto = textoEscalaWhatsApp(
+      { titulo: 'Culto', data: '2026-12-20', hora_inicio: null },
+      [
+        { ...funcao('a', 'Carlos Eduardo Lima', 'Bateria', 'louvor_instrumental'), pessoas: { id: 'a', nome: 'Carlos Eduardo Lima', apelido: 'Cadu' } },
+        funcao('b', 'Mariana Costa', 'Teclado', 'louvor_instrumental'),
+      ],
+      { tr, intlLocale: 'pt-BR' }
+    );
+    expect(texto).toContain('• Cadu · Bateria');
+    expect(texto).toContain('• Mariana · Teclado');
+    expect(texto).not.toContain('Lima');
   });
 });

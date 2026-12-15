@@ -74,7 +74,7 @@ const CONTEUDO: Record<string, Conteudo> = {
       'Quién toca, canta y sirve el domingo — y envíalo a WhatsApp con un clic.',
       'Who plays, sings and serves on Sunday — and send it to WhatsApp in one click.',
     ],
-    href: '/admin/escalas',
+    href: '/escalas',
     ajuda: '/ajuda#escalas',
   },
 };
