@@ -474,11 +474,11 @@ export function EditorLiturgia({
   };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.10),_transparent_28%),linear-gradient(180deg,#f4f7f6_0%,#eef3f1_100%)] pb-36">
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.10),_transparent_28%),linear-gradient(180deg,#f4f7f6_0%,#eef3f1_100%)] pb-28 sm:pb-36">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex w-full max-w-[1800px] items-center justify-between gap-4 px-4 py-4 lg:px-8">
-          <button onClick={onCancelar} className="rounded-2xl px-4 py-2.5 text-base font-bold text-emerald-700 transition-colors hover:bg-emerald-50 active:bg-emerald-100">
+        <div className="mx-auto flex w-full max-w-[1800px] items-center justify-between gap-2 px-2 py-2 sm:gap-4 sm:px-4 sm:py-4 lg:px-8">
+          <button onClick={onCancelar} className="min-h-11 shrink-0 rounded-2xl px-3 py-2.5 text-base font-bold text-emerald-700 transition-colors hover:bg-emerald-50 active:bg-emerald-100 sm:px-4">
             {tr('← Voltar', '← Volver', '← Back')}
           </button>
           <div className="min-w-0 text-center">
@@ -496,8 +496,8 @@ export function EditorLiturgia({
         </div>
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1800px] gap-6 px-4 pt-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:px-8">
-        <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
+      <main className="mx-auto grid w-full max-w-[1800px] gap-6 px-2 pt-3 sm:px-4 sm:pt-6 lg:grid-cols-[320px_minmax(0,1fr)] lg:px-8">
+        <aside className="hidden space-y-4 lg:sticky lg:top-28 lg:block lg:self-start">
           <div className="rounded-[28px] border border-emerald-200 bg-[linear-gradient(180deg,rgba(236,253,245,0.98),rgba(255,255,255,0.98))] p-5 shadow-sm">
             <p className="text-[11px] font-black uppercase tracking-[0.28em] text-emerald-700">{tr('Como editar', 'Cómo editar', 'How to edit')}</p>
             <h3 className="mt-2 text-2xl font-black tracking-tight text-slate-900">{tr('Uma folha simples para montar o culto', 'Una hoja simple para armar el culto', 'A simple sheet to plan the service')}</h3>
@@ -542,7 +542,7 @@ export function EditorLiturgia({
         </aside>
 
         <section className="overflow-hidden rounded-[34px] border border-slate-200/90 bg-white/95 shadow-[0_40px_120px_-70px_rgba(15,23,42,0.35)]">
-          <div className="border-b border-slate-200 bg-[linear-gradient(180deg,rgba(248,250,252,0.9),rgba(255,255,255,0.96))] px-6 py-8 lg:px-10">
+          <div className="hidden border-b border-slate-200 bg-[linear-gradient(180deg,rgba(248,250,252,0.9),rgba(255,255,255,0.96))] px-6 py-8 sm:block lg:px-10">
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-400">{tr('Liturgia do boletim', 'Liturgia del boletín', 'Bulletin order of service')}</p>
             <h1 className="mt-3 text-3xl font-black tracking-tight text-slate-950 lg:text-4xl">
               {tituloLiturgiaAtual}
@@ -555,9 +555,9 @@ export function EditorLiturgia({
             </div>
           </div>
 
-          <div className="space-y-8 px-6 py-8 lg:px-10">
+          <div className="space-y-4 px-2 py-3 sm:space-y-8 sm:px-6 sm:py-8 lg:px-10">
             {cultosDoMesmoDiaAtual.length > 0 ? (
-              <div className="rounded-[28px] border border-sky-200 bg-sky-50/60 p-5">
+              <div className="rounded-[28px] border border-sky-200 bg-sky-50/60 p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <p className="text-[11px] font-black uppercase tracking-[0.28em] text-sky-700">
@@ -616,7 +616,7 @@ export function EditorLiturgia({
             ) : null}
 
             <div className="space-y-4">
-              <div className="rounded-[28px] border border-slate-200 bg-slate-50/70 p-5">
+              <div className="rounded-[28px] border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
                 <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.24em] text-emerald-700 shadow-sm">
                   {tr('Etapa 1', 'Paso 1', 'Step 1')}
                 </span>
@@ -659,7 +659,7 @@ export function EditorLiturgia({
               </div>
             </div>
 
-            <div className="rounded-[28px] border border-sky-200 bg-sky-50/50 p-5">
+            <div className="hidden rounded-[28px] border border-sky-200 bg-sky-50/50 p-4 sm:block sm:p-5">
               <span className="inline-flex rounded-full bg-white px-3 py-1 text-[11px] font-black uppercase tracking-[0.24em] text-sky-700 shadow-sm">
                 {tr('Etapa 2', 'Paso 2', 'Step 2')}
               </span>
@@ -669,7 +669,7 @@ export function EditorLiturgia({
               </p>
             </div>
 
-            <div className="rounded-[28px] border border-slate-200 bg-white p-5">
+            <div className="rounded-[28px] sm:border sm:border-slate-200 sm:bg-white sm:p-5">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
                 <div className="max-w-3xl">
                   <span className="inline-flex rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-black uppercase tracking-[0.24em] text-emerald-700">
@@ -705,7 +705,7 @@ export function EditorLiturgia({
                 )}
               </div>
 
-              <div className="mb-5 rounded-[24px] border border-slate-200 bg-slate-50/70 p-5">
+              <div className="mb-4 rounded-[24px] border border-slate-200 bg-slate-50/70 p-4 sm:mb-5 sm:p-5">
                 <p className="text-xs font-black uppercase tracking-[0.24em] text-slate-400">{tr('Nome desta liturgia', 'Nombre de esta liturgia', 'Name of this order of service')}</p>
                 <p className="mt-2 text-sm leading-6 text-slate-500">
                   {tr('Dê um nome livre para esta liturgia específica dentro do boletim, como Culto da Manhã, Culto da Noite, Culto de Ceia do Senhor ou Escola Bíblica Dominical.', 'Dale un nombre libre a esta liturgia dentro del boletín, como Culto de la mañana, Culto de la noche, Culto de Santa Cena o Escuela Dominical.', 'Give this order of service any name, like Morning Service, Evening Service, Lord\'s Supper Service or Sunday School.')}
@@ -721,7 +721,7 @@ export function EditorLiturgia({
                   }}
                   disabled={!isLideranca}
                   placeholder={tr('Ex.: Culto da Manhã', 'Ej.: Culto de la mañana', 'E.g. Morning Service')}
-                  className="mt-4 w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 text-2xl font-black text-slate-800 outline-none transition-colors focus:border-emerald-400 disabled:bg-slate-100"
+                  className="mt-3 w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 text-xl font-black sm:mt-4 sm:px-4 sm:py-4 sm:text-2xl text-slate-800 outline-none transition-colors focus:border-emerald-400 disabled:bg-slate-100"
                 />
                 <p className="mt-3 text-sm font-medium text-slate-500">
                   {tr('Esse nome identifica apenas esta liturgia. O boletim do domingo continua sendo único.', 'Este nombre identifica solo esta liturgia. El boletín del domingo sigue siendo único.', 'This name identifies only this order of service. Sunday\'s bulletin stays a single bulletin.')}
@@ -804,15 +804,15 @@ export function EditorLiturgia({
 
       {/* Botão salvar fixo */}
       {isLideranca && (
-        <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 p-4 backdrop-blur">
+        <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-4">
           <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:px-4">
-            <div className="text-sm leading-6 text-slate-500">
+            <div className="hidden text-sm leading-6 text-slate-500 sm:block">
               {tr('Salve quando terminar. Este botão salva apenas a liturgia atual dentro do boletim deste dia.', 'Guarda cuando termines. Este botón guarda solo la liturgia actual dentro del boletín de este día.', 'Save when you\'re done. This button only saves the current order of service in this day\'s bulletin.')}
             </div>
             <button
               onClick={salvar}
               disabled={loading}
-              className="block rounded-2xl bg-emerald-700 px-8 py-4 text-base font-bold text-white shadow-lg transition-colors hover:bg-emerald-800 disabled:opacity-60"
+              className="block w-full rounded-2xl bg-emerald-700 px-8 py-4 text-base font-bold lg:w-auto text-white shadow-lg transition-colors hover:bg-emerald-800 disabled:opacity-60"
             >
               {loading
                 ? tr('⏳ Salvando...', '⏳ Guardando...', '⏳ Saving...')

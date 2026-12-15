@@ -238,9 +238,9 @@ export function EditorSecaoBoletimModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
-      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[28px] bg-white shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-0 backdrop-blur-sm sm:p-4">
+      <div className="h-full w-full max-w-3xl overflow-y-auto bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[28px]">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 sm:py-5">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.22em] text-emerald-600">{tr('Boletim', 'Boletín', 'Bulletin')}</p>
             <h3 className="mt-1 text-xl font-black text-slate-900">
@@ -250,14 +250,14 @@ export function EditorSecaoBoletimModal({
           <button
             type="button"
             onClick={onFechar}
-            className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="min-h-11 shrink-0 rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             {tr('Cancelar', 'Cancelar', 'Cancel')}
           </button>
         </div>
 
-        <div className="space-y-5 px-6 py-6">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+        <div className="space-y-4 px-3 py-4 sm:space-y-5 sm:px-6 sm:py-6">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-5">
             <label className="block text-xs font-black uppercase tracking-[0.22em] text-slate-400">{tr('Título', 'Título', 'Title')}</label>
             <p className="mt-2 text-sm text-slate-500">
               {tr('Editando o título público em', 'Editando el título público en', 'Editing the public title in')} {locale.toUpperCase()}.
@@ -285,7 +285,7 @@ export function EditorSecaoBoletimModal({
           </div>
 
           {isAgenda ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5">
               <div className="mb-4">
                 <p className="text-xs font-black uppercase tracking-[0.22em] text-slate-400">{tr('Eventos', 'Eventos', 'Events')}</p>
                 <p className="mt-2 text-sm text-slate-500">
@@ -295,7 +295,7 @@ export function EditorSecaoBoletimModal({
 
               <div className="space-y-4">
                 {agendaItens.map((item, index) => (
-                  <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
                     <div className="grid gap-3 md:grid-cols-[1fr_180px]">
                       <label className="block text-sm font-semibold text-slate-700">
                         {tr('Data', 'Fecha', 'Date')}
@@ -374,7 +374,7 @@ export function EditorSecaoBoletimModal({
                         <button
                           type="button"
                           onClick={() => setAgendaItens(garantirCampoAgendaExtra(agendaItens.filter((entry) => entry.id !== item.id)))}
-                          className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                          className="min-h-11 rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
                         >
                           {tr('Remover evento', 'Quitar evento', 'Remove event')}
                         </button>
@@ -385,7 +385,7 @@ export function EditorSecaoBoletimModal({
               </div>
             </div>
           ) : isAvisos ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5">
               <div className="mb-4">
                 <p className="text-xs font-black uppercase tracking-[0.22em] text-slate-400">{tr('Avisos', 'Avisos', 'Announcements')}</p>
                 <p className="mt-2 text-sm text-slate-500">
@@ -395,7 +395,7 @@ export function EditorSecaoBoletimModal({
 
               <div className="space-y-4">
                 {avisoItens.map((item, index) => (
-                  <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
                     <label className="block text-sm font-semibold text-slate-700">
                       {tr('Título do aviso', 'Título del aviso', 'Announcement title')}
                       <input
@@ -464,7 +464,7 @@ export function EditorSecaoBoletimModal({
                               garantirCampoAvisoExtra(avisoItens.filter((entry) => entry.id !== item.id))
                             )
                           }
-                          className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                          className="min-h-11 rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
                         >
                           {tr('Remover aviso', 'Quitar aviso', 'Remove announcement')}
                         </button>
@@ -475,7 +475,7 @@ export function EditorSecaoBoletimModal({
               </div>
             </div>
           ) : isInformativo ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5">
               <div className="mb-4">
                 <p className="text-xs font-black uppercase tracking-[0.22em] text-slate-400">{tr('Informativo', 'Informativo', 'Newsletter')}</p>
                 <p className="mt-2 text-sm text-slate-500">
@@ -485,7 +485,7 @@ export function EditorSecaoBoletimModal({
 
               <div className="space-y-4">
                 {informativoItens.map((item, index) => (
-                  <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
                     <label className="block text-sm font-semibold text-slate-700">
                       {tr('Título do informativo', 'Título del informativo', 'Newsletter item title')}
                       <input
@@ -554,7 +554,7 @@ export function EditorSecaoBoletimModal({
                               garantirCampoInformativoExtra(informativoItens.filter((entry) => entry.id !== item.id))
                             )
                           }
-                          className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                          className="min-h-11 rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
                         >
                           {tr('Remover informativo', 'Quitar informativo', 'Remove item')}
                         </button>
@@ -565,7 +565,7 @@ export function EditorSecaoBoletimModal({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5">
               <div className="mb-4">
                 <p className="text-xs font-black uppercase tracking-[0.22em] text-slate-400">{tr('Conteúdo', 'Contenido', 'Content')}</p>
                 <p className="mt-2 text-sm text-slate-500">
@@ -575,7 +575,7 @@ export function EditorSecaoBoletimModal({
 
               <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 mb-2">{tr('Formatação disponível', 'Formato disponible', 'Available formatting')}</p>
-                <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[12px] text-slate-500 font-mono">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-1 text-[12px] sm:grid-cols-2 text-slate-500 font-mono">
                   <span><span className="text-slate-700">{tr('**texto**', '**texto**', '**text**')}</span> → <strong>{tr('Negrito', 'Negrita', 'Bold')}</strong></span>
                   <span><span className="text-slate-700">{tr('*texto*', '*texto*', '*text*')}</span> → <em>{tr('Itálico', 'Cursiva', 'Italic')}</em></span>
                   <span><span className="text-slate-700">{tr('__texto__', '__texto__', '__text__')}</span> → <u>{tr('Sublinhado', 'Subrayado', 'Underline')}</u></span>
@@ -584,7 +584,7 @@ export function EditorSecaoBoletimModal({
 
               <div className="space-y-4">
                 {itens.map((item, index) => (
-                  <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div key={item.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
                     <textarea
                       value={item.conteudo}
                       onChange={(event) => {
@@ -643,7 +643,7 @@ export function EditorSecaoBoletimModal({
                         <button
                           type="button"
                           onClick={() => setItens(garantirCampoTextoExtra(itens.filter((entry) => entry.id !== item.id)))}
-                          className="rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                          className="min-h-11 rounded-xl px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
                         >
                           {tr('Remover item', 'Quitar elemento', 'Remove item')}
                         </button>
@@ -656,7 +656,7 @@ export function EditorSecaoBoletimModal({
           )}
         </div>
 
-        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-4">
+        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           <p className="max-w-md text-sm leading-6 text-slate-500">
             {tr('Aplicar seção guarda as mudanças neste editor. Para publicar no boletim e aparecer na home, ainda é preciso clicar em', 'Aplicar sección guarda los cambios en este editor. Para publicarlo en el boletín y que aparezca en la portada, todavía hay que hacer clic en', 'Apply section keeps your changes in this editor. To publish to the bulletin and show it on the home page, you still need to click')} <strong>{tr('Salvar Liturgia', 'Guardar liturgia', 'Save order of service')}</strong>.
           </p>

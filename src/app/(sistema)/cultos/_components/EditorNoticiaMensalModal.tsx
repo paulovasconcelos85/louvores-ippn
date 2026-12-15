@@ -95,9 +95,9 @@ export function EditorNoticiaMensalModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
-      <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[28px] bg-white shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-0 backdrop-blur-sm sm:p-4">
+      <div className="h-full w-full max-w-2xl overflow-y-auto bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-[28px]">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 sm:py-5">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.22em] text-emerald-600">
               {tr('Notícias do mês ·', 'Noticias del mes ·', 'News of the month ·')} {String(mesReferencia).padStart(2, '0')}/{anoReferencia}
@@ -109,13 +109,13 @@ export function EditorNoticiaMensalModal({
           <button
             type="button"
             onClick={onFechar}
-            className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="min-h-11 shrink-0 rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             {tr('Cancelar', 'Cancelar', 'Cancel')}
           </button>
         </div>
 
-        <div className="space-y-4 px-6 py-6">
+        <div className="space-y-4 px-3 py-4 sm:space-y-4 sm:px-6 sm:py-6">
           <label className="block text-sm font-semibold text-slate-700">
             {tr('Título da notícia', 'Título de la noticia', 'News title')}
             <input
@@ -154,7 +154,7 @@ export function EditorNoticiaMensalModal({
           </label>
         </div>
 
-        <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-6 py-4">
+        <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           <button
             type="button"
             onClick={onFechar}

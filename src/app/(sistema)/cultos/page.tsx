@@ -835,7 +835,7 @@ export default function CultosPage() {
                   </button>
 
                   {boletimDiaEditando?.dia === grupo.dia ? (
-                    <div className="border-t border-emerald-200 bg-white/90 p-4">
+                    <div className="lg:border-t lg:border-emerald-200 lg:bg-white/90 lg:p-4">
                       <EditorBoletimDoDiaModal
                         aberto
                         inline
@@ -950,7 +950,7 @@ export default function CultosPage() {
                   </div>
 
                   {boletimDiaEditando?.dia === grupo.dia ? (
-                    <div className="border-t border-slate-200 p-4">
+                    <div className="lg:border-t lg:border-slate-200 lg:p-4">
                       <EditorBoletimDoDiaModal
                         aberto
                         inline

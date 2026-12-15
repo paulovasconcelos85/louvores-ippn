@@ -247,21 +247,29 @@ export function EditorBoletimDoDiaModal({
 
   if (!aberto) return null;
 
+  // "inline": no computador fica dentro da página; no celular vira tela cheia
+  // (cabeçalho e Salvar parados, só o conteúdo rola), para sobrar largura para
+  // os campos em vez de empilhar margens de cartão dentro de cartão.
+  // z-[80]: acima do cabeçalho do site (z-50) e do seletor de idioma (z-70).
   const containerClassName = inline
-    ? 'rounded-[28px] border border-emerald-200 bg-white shadow-sm'
-    : 'fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm';
+    ? 'fixed inset-0 z-[80] flex flex-col bg-white lg:static lg:z-auto lg:block lg:rounded-[28px] lg:border lg:border-emerald-200 lg:shadow-sm'
+    : 'fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-0 backdrop-blur-sm sm:p-4';
 
   const surfaceClassName = inline
-    ? 'w-full'
-    : 'max-h-[94vh] w-full max-w-5xl overflow-y-auto rounded-[30px] bg-white shadow-2xl';
+    ? 'flex min-h-0 w-full flex-1 flex-col lg:block'
+    : 'h-full w-full max-w-5xl overflow-y-auto bg-white shadow-2xl sm:h-auto sm:max-h-[94vh] sm:rounded-[30px]';
 
   const headerClassName = inline
-    ? 'flex items-center justify-between border-b border-slate-200 bg-white px-6 py-5'
-    : 'sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-5';
+    ? 'flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 sm:py-5'
+    : 'sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 sm:py-5';
+
+  const corpoClassName = inline
+    ? 'min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6 lg:overflow-visible'
+    : 'space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6';
 
   const footerClassName = inline
-    ? 'flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-6 py-4'
-    : 'sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-6 py-4';
+    ? 'flex shrink-0 items-center justify-end gap-3 border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4'
+    : 'sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4';
 
   const importarInstagram = async () => {
     if (!instagramUrl.trim()) return;
@@ -451,30 +459,30 @@ export function EditorBoletimDoDiaModal({
     <div className={containerClassName}>
       <div className={surfaceClassName}>
         <div className={headerClassName}>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-black uppercase tracking-[0.22em] text-emerald-600">{tr('Boletim do dia', 'Boletín del día', 'Day\'s bulletin')}</p>
-            <h3 className="mt-1 text-2xl font-black text-slate-900">{formatCultoDateLabel(dia, locale)}</h3>
-            <p className="mt-2 text-sm text-slate-500">
+            <h3 className="mt-1 truncate text-lg font-black text-slate-900 sm:text-2xl">{formatCultoDateLabel(dia, locale)}</h3>
+            <p className="mt-2 hidden text-sm text-slate-500 sm:block">
               {tr('Este conteúdo é compartilhado entre todas as liturgias deste dia.', 'Este contenido se comparte entre todas las liturgias de este día.', 'This content is shared by every order of service on this day.')}
             </p>
           </div>
           <button
             type="button"
             onClick={onFechar}
-            className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="min-h-11 shrink-0 rounded-xl px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             {inline ? tr('Fechar editor', 'Cerrar editor', 'Close editor') : tr('Fechar', 'Cerrar', 'Close')}
           </button>
         </div>
 
-        <div className="space-y-6 px-6 py-6">
+        <div className={corpoClassName}>
           {inline ? (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-4 text-sm leading-6 text-emerald-950/80">
+            <div className="hidden rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-4 text-sm leading-6 text-emerald-950/80 sm:block">
               {tr('Aqui voce edita o boletim compartilhado deste domingo sem precisar entrar em uma liturgia especifica.', 'Aquí editas el boletín compartido de este domingo sin entrar en una liturgia específica.', 'Here you edit this Sunday\'s shared bulletin without opening a specific order of service.')}
             </div>
           ) : null}
 
-          <div className="rounded-[28px] border border-emerald-200 bg-emerald-50/50 p-6">
+          <div className="rounded-[28px] border border-emerald-200 bg-emerald-50/50 p-3 sm:p-6">
             <p className="text-xs font-black uppercase tracking-[0.24em] text-emerald-700">{tr('Palavra Pastoral', 'Palabra pastoral', 'Pastoral message')}</p>
             <p className="mt-2 text-sm leading-7 text-emerald-950/75">
               {tr('Mensagem pastoral, estudo, editorial ou reflexão do boletim deste dia.', 'Mensaje pastoral, estudio, editorial o reflexión del boletín de este día.', 'Pastoral message, study, editorial or reflection for this day\'s bulletin.')}
@@ -482,7 +490,7 @@ export function EditorBoletimDoDiaModal({
 
             <div className="mt-4 rounded-2xl border border-emerald-100 bg-white/70 px-4 py-3">
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-700 mb-2">{tr('Formatação disponível', 'Formato disponible', 'Available formatting')}</p>
-              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[12px] text-slate-500 font-mono">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-1 text-[12px] text-slate-500 font-mono sm:grid-cols-2">
                 <span><span className="text-emerald-700">{tr('# Título', '# Título', '# Title')}</span> {tr('→ Título grande', '→ Título grande', '→ Large heading')}</span>
                 <span><span className="text-emerald-700">{tr('## Subtítulo', '## Subtítulo', '## Subheading')}</span> {tr('→ Subtítulo', '→ Subtítulo', '→ Subheading')}</span>
                 <span><span className="text-emerald-700">{tr('### Menor', '### Menor', '### Smaller')}</span> {tr('→ Título menor', '→ Título menor', '→ Small heading')}</span>
@@ -503,7 +511,7 @@ export function EditorBoletimDoDiaModal({
                 );
               }}
               placeholder={tr('Escreva aqui a palavra pastoral do boletim...', 'Escribe aquí la palabra pastoral del boletín...', 'Write the pastoral message here...')}
-              className="mt-4 w-full rounded-[24px] border border-emerald-200 bg-white px-5 py-4 text-[17px] leading-8 text-slate-700 outline-none transition-colors focus:border-emerald-400 resize-none placeholder:text-slate-300"
+              className="mt-4 min-h-48 w-full rounded-[24px] border border-emerald-200 bg-white px-3 py-3 text-[17px] leading-8 sm:px-5 sm:py-4 text-slate-700 outline-none transition-colors focus:border-emerald-400 resize-none placeholder:text-slate-300"
             />
             <input
               value={palavraPastoralAutor}
@@ -513,7 +521,7 @@ export function EditorBoletimDoDiaModal({
             />
           </div>
 
-          <div className="rounded-[28px] border border-slate-200 bg-white p-5">
+          <div className="rounded-[28px] border border-slate-200 bg-white p-3 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="max-w-3xl">
                 <h3 className="text-xs font-black uppercase tracking-[0.24em] text-slate-400">{tr('Imagem do tema', 'Imagen del tema', 'Theme image')}</h3>
@@ -524,7 +532,7 @@ export function EditorBoletimDoDiaModal({
             </div>
 
             <div className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
                 <label className="block text-xs font-black uppercase tracking-[0.22em] text-slate-400">
                   {tr('Importar do Instagram', 'Importar de Instagram', 'Import from Instagram')}
                 </label>
@@ -556,7 +564,7 @@ export function EditorBoletimDoDiaModal({
             </div>
           </div>
 
-          <div className="rounded-[28px] border border-slate-200 bg-white p-5">
+          <div className="rounded-[28px] border border-slate-200 bg-white p-3 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="max-w-3xl">
                 <h3 className="text-xs font-black uppercase tracking-[0.24em] text-slate-400">
@@ -590,7 +598,7 @@ export function EditorBoletimDoDiaModal({
             ) : (
               <div className="mt-4 space-y-3">
                 {noticiasMensais.map((noticia, index) => (
-                  <div key={noticia.id} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
+                  <div key={noticia.id} className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 sm:px-4 sm:py-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="font-bold text-slate-900">{noticia.titulo}</p>
@@ -609,7 +617,7 @@ export function EditorBoletimDoDiaModal({
                         <button
                           type="button"
                           onClick={() => alternarAtivoNoticiaMensal(noticia)}
-                          className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
+                          className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
                         >
                           {noticia.ativo ? tr('Ocultar', 'Ocultar', 'Hide') : tr('Publicar', 'Publicar', 'Publish')}
                         </button>
@@ -619,7 +627,7 @@ export function EditorBoletimDoDiaModal({
                             setNoticiaEditando(noticia);
                             setShowNoticiaEditor(true);
                           }}
-                          className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
+                          className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
                         >
                           {tr('Editar', 'Editar', 'Edit')}
                         </button>
@@ -629,7 +637,7 @@ export function EditorBoletimDoDiaModal({
                             if (index === 0) return;
                             moverNoticiaMensal(index, -1);
                           }}
-                          className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white disabled:opacity-40"
+                          className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white disabled:opacity-40"
                           disabled={index === 0}
                         >
                           ↑
@@ -640,7 +648,7 @@ export function EditorBoletimDoDiaModal({
                             if (index === noticiasMensais.length - 1) return;
                             moverNoticiaMensal(index, 1);
                           }}
-                          className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white disabled:opacity-40"
+                          className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white disabled:opacity-40"
                           disabled={index === noticiasMensais.length - 1}
                         >
                           ↓
@@ -648,7 +656,7 @@ export function EditorBoletimDoDiaModal({
                         <button
                           type="button"
                           onClick={() => excluirNoticiaMensal(noticia)}
-                          className="rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                          className="min-h-11 rounded-xl border border-red-200 px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
                         >
                           {tr('Remover', 'Eliminar', 'Remove')}
                         </button>
@@ -673,7 +681,7 @@ export function EditorBoletimDoDiaModal({
             }}
           />
 
-          <div className="rounded-[28px] border border-slate-200 bg-white p-5">
+          <div className="rounded-[28px] border border-slate-200 bg-white p-3 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="max-w-3xl">
                 <h3 className="text-xs font-black uppercase tracking-[0.24em] text-slate-400">
@@ -712,7 +720,7 @@ export function EditorBoletimDoDiaModal({
                   const config = getBoletimTipoConfig(secao.tipo);
 
                   return (
-                    <div key={secao.id} className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
+                    <div key={secao.id} className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-3 sm:px-4 sm:py-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-3">
                           <span className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm">
@@ -744,14 +752,14 @@ export function EditorBoletimDoDiaModal({
                                 )
                               )
                             }
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
+                            className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
                           >
                             {secao.visivel ? tr('Ocultar', 'Ocultar', 'Hide') : tr('Publicar', 'Publicar', 'Publish')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setSecaoEditandoIndex(index)}
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
+                            className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
                           >
                             {tr('Editar', 'Editar', 'Edit')}
                           </button>
@@ -763,7 +771,7 @@ export function EditorBoletimDoDiaModal({
                               [atualizadas[index - 1], atualizadas[index]] = [atualizadas[index], atualizadas[index - 1]];
                               setBoletimSecoes(normalizarSecoesBoletim(atualizadas));
                             }}
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
+                            className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
                           >
                             ↑
                           </button>
@@ -775,7 +783,7 @@ export function EditorBoletimDoDiaModal({
                               [atualizadas[index], atualizadas[index + 1]] = [atualizadas[index + 1], atualizadas[index]];
                               setBoletimSecoes(normalizarSecoesBoletim(atualizadas));
                             }}
-                            className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
+                            className="min-h-11 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-white"
                           >
                             ↓
                           </button>
@@ -784,7 +792,7 @@ export function EditorBoletimDoDiaModal({
                             onClick={() =>
                               setBoletimSecoes(normalizarSecoesBoletim(boletimSecoes.filter((_, itemIndex) => itemIndex !== index)))
                             }
-                            className="rounded-xl border border-red-100 px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                            className="min-h-11 rounded-xl border border-red-100 px-3 py-2 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
                           >
                             {tr('Excluir', 'Eliminar', 'Delete')}
                           </button>
@@ -810,7 +818,7 @@ export function EditorBoletimDoDiaModal({
             type="button"
             onClick={salvarBoletim}
             disabled={salvando}
-            className="rounded-2xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+            className="flex-1 rounded-2xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60 sm:flex-none"
           >
             {salvando ? tr('Salvando boletim...', 'Guardando boletín...', 'Saving bulletin...') : tr('Salvar boletim do dia', 'Guardar boletín del día', 'Save day\'s bulletin')}
           </button>
