@@ -86,6 +86,14 @@ interface AgendaCulto {
   ordem: number | null;
 }
 
+// Calendário da IPB: datas da semana do culto, vindas da API.
+interface DataComemorativa {
+  titulo: string;
+  inicio: string;
+  fim: string;
+  mes: boolean;
+}
+
 interface RedeSocial {
   id: string;
   igreja_id: string;
@@ -471,6 +479,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   const [boletimSecoes, setBoletimSecoes] = useState<BoletimSecao[]>([]);
   const [agendaCultos, setAgendaCultos] = useState<AgendaCulto[]>([]);
   const [redesSociais, setRedesSociais] = useState<RedeSocial[]>([]);
+  const [datasComemorativas, setDatasComemorativas] = useState<DataComemorativa[]>([]);
   const [loadingIgreja, setLoadingIgreja] = useState(true);
   const [loadingBoletim, setLoadingBoletim] = useState(true);
   const [canticoAbertoRef, setCanticoAbertoRef] = useState<CanticoAbertoRef | null>(null);
@@ -888,6 +897,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
         setBoletimSecoes((data.boletimSecoes || []) as BoletimSecao[]);
         setAgendaCultos((data.agendaCultos || []) as AgendaCulto[]);
         setRedesSociais((data.redesSociais || []) as RedeSocial[]);
+        setDatasComemorativas((data.datasComemorativas || []) as DataComemorativa[]);
       } catch (error: unknown) {
         if (!active) return;
         console.error('Erro ao carregar boletim:', getMensagemErro(error, 'Erro ao carregar boletim.'));
@@ -895,6 +905,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
         setBoletimSecoes([]);
         setAgendaCultos([]);
         setRedesSociais([]);
+        setDatasComemorativas([]);
       } finally {
         if (active) {
           setLoadingBoletim(false);
@@ -916,6 +927,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
     setBoletimSecoes([]);
     setAgendaCultos([]);
     setRedesSociais([]);
+    setDatasComemorativas([]);
   }, [igrejaAtualId, loadingIgreja]);
 
   useEffect(() => {
@@ -1532,6 +1544,41 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
     </header>
   );
 
+  // Logo abaixo de "Ordem do culto", discreto: as datas da IPB na semana do culto.
+  const renderDatasComemorativas = () => {
+    if (datasComemorativas.length === 0) return null;
+    const data = (dia: string) => new Date(`${dia}T12:00:00Z`);
+    const diaMes = (dia: string) => Number(dia.slice(8, 10));
+    const prefixo = (item: DataComemorativa) => {
+      if (item.mes) {
+        const mes = data(item.inicio).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' });
+        return tr(`Em ${mes}`, `En ${mes}`, `In ${mes}`);
+      }
+      if (item.fim !== item.inicio) {
+        return tr(
+          `De ${diaMes(item.inicio)} a ${diaMes(item.fim)}`,
+          `Del ${diaMes(item.inicio)} al ${diaMes(item.fim)}`,
+          `${diaMes(item.inicio)}–${diaMes(item.fim)}`
+        );
+      }
+      if (data(item.inicio).getUTCDay() === 0) return tr('Neste domingo', 'Este domingo', 'This Sunday');
+      const semana = data(item.inicio)
+        .toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' })
+        .replace('.', '');
+      return `${semana} ${diaMes(item.inicio)}`;
+    };
+
+    return (
+      <div className="-mt-3 mb-8 space-y-0.5 text-center text-[17px] leading-snug text-[#7a5c40]">
+        {datasComemorativas.map((item) => (
+          <p key={`${item.inicio}-${item.titulo}`}>
+            {prefixo(item)} · <span className="italic">{item.titulo}</span>
+          </p>
+        ))}
+      </div>
+    );
+  };
+
   const renderTituloParte = (titulo: string) => (
     <h3 className="text-center font-fell text-[1.75rem] leading-tight text-[#8b2a1d] break-words">{titulo}</h3>
   );
@@ -1734,6 +1781,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                     {secaoLiturgia ? (
                       <section data-pagina className={paginaBase}>
                         {renderTituloPagina(tr('Ordem do culto', 'Orden del culto', 'Order of service'))}
+                        {renderDatasComemorativas()}
                         <div className="mx-auto w-full max-w-2xl space-y-10">
                           {agruparCardsLiturgia(secaoLiturgia.itens).map((card, _indice, cards) => (
                             <div key={card.id}>
@@ -1769,10 +1817,11 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
 
                                     {linhas.map((linha, indice) => renderLinhaLiturgia(linha, `${grupo.id}-${indice}`))}
 
+                                    {/* O servidor só manda o interno para a equipe (pastor, presbítero, seminarista, músicos, louvor, admin). */}
                                     {user && (internos.length > 0 || grupo.horario) ? (
                                       <div data-nao-ler className="mt-1 border-l border-[#1e1208]/20 py-0.5 pl-3 text-[14px] leading-snug text-[#7a5c40]">
                                         <p className="italic">
-                                          {tr('Interno, só para quem entrou no sistema', 'Interno, solo para quien inició sesión', 'Internal, signed-in users only')}
+                                          {tr('Interno, só para a equipe', 'Interno, solo para el equipo', 'Internal, team only')}
                                           {grupo.horario ? ` · ${grupo.horario}` : ''}
                                         </p>
                                         {internos.map((corpo, indice) => (

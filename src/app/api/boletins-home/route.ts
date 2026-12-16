@@ -4,11 +4,13 @@ import https from 'node:https';
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@/i18n/config';
 import { buscarDevocionalCadaDia, formatarConteudoCadaDia } from '@/lib/cada-dia';
+import { datasDaSemana } from '@/lib/calendario-ipb';
 import { juntarSecoesRepetidas } from '@/lib/boletim-secoes';
 import { resolveLocalizedText } from '@/lib/church-i18n';
 import { normalizeIgreja } from '@/lib/church-utils';
 import { nomePublico, primeiroNome } from '@/lib/nome-publico';
-import { getAuthenticatedUserFromServerCookies } from '@/lib/server-church';
+import { getUserPermissionContext } from '@/lib/server-church';
+import { isCargoTipo, podeVerNotasInternasLiturgia } from '@/lib/permissions';
 
 function shouldAllowInsecureTls() {
   return process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0';
@@ -1463,13 +1465,17 @@ export async function GET(request: NextRequest) {
     // Rodada 1: tudo que só depende da igreja, em paralelo.
     etapa = 'buscar-igreja';
     const [
-      user,
+      permissao,
       { data: igrejaRaw, error: igrejaError },
       { data: cultosRecentesRaw, error: cultosRecentesError },
       { data: cultosRaw, error: cultosError },
       { data: redesRaw, error: redesError },
     ] = await Promise.all([
-      getAuthenticatedUserFromServerCookies(request),
+      // Falha ao ler o cargo não derruba o boletim: segue como visitante.
+      getUserPermissionContext(igrejaId, request).catch((error) => {
+        console.error('Erro ao ler permissões no boletim:', error);
+        return null;
+      }),
       supabaseAdmin.from('igrejas').select('*').eq('id', igrejaId).maybeSingle(),
       supabaseAdmin
         .from('Louvores IPPN')
@@ -1497,7 +1503,16 @@ export async function GET(request: NextRequest) {
     if (cultosError) throw cultosError;
     if (redesError) throw redesError;
 
+    const user = permissao?.user ?? null;
     const includeInternal = Boolean(user?.id);
+    // Comentários internos da liturgia só para a equipe desta igreja
+    // (admin, pastor, presbítero, seminarista, músicos e louvor). Membro vê só o público.
+    const includeNotasInternas = Boolean(
+      permissao &&
+        (permissao.isSuperAdmin ||
+          (permissao.igrejaId === igrejaId &&
+            podeVerNotasInternasLiturgia(isCargoTipo(permissao.cargo) ? permissao.cargo : null, permissao.tags)))
+    );
     const igreja = igrejaRaw ? normalizeIgreja(igrejaRaw) : null;
 
     if (!igreja) {
@@ -1555,7 +1570,7 @@ export async function GET(request: NextRequest) {
             .order('ordem', { ascending: true })
             .order('criado_em', { ascending: true })
         : Promise.resolve({ data: [], error: null }),
-      buildLatestLiturgiaSection(cultosDoDia, diaDoBoletim.itens, locale, includeInternal),
+      buildLatestLiturgiaSection(cultosDoDia, diaDoBoletim.itens, locale, includeNotasInternas),
     ]);
 
     if (itensError) throw itensError;
@@ -1715,8 +1730,16 @@ export async function GET(request: NextRequest) {
       boletimSecoes = aplicarSecaoExtra(boletimSecoes, proximosEventosSection, isProximosEventosSection);
     }
 
+    // Calendário da IPB: datas da semana do culto (domingo a sábado), se a igreja ligou.
+    const diaDoCulto = cultosDoDia[0] ? getCultoDateKey(cultosDoDia[0].Dia) : null;
+    const datasComemorativas =
+      diaDoCulto && (igrejaRaw as { mostrar_calendario_ipb?: boolean | null }).mostrar_calendario_ipb === true
+        ? datasDaSemana(diaDoCulto).map(({ titulo, inicio, fim, mes }) => ({ titulo, inicio, fim, mes }))
+        : [];
+
     etapa = 'resposta';
     const response = NextResponse.json({
+      datasComemorativas,
       igreja,
       igrejaDetalhes,
       agendaCultos: cultosRaw || [],

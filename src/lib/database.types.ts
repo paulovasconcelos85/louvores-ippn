@@ -1409,6 +1409,7 @@ export type Database = {
           ativo: boolean | null
           bairro: string | null
           boletim_reaproveitar_secoes: boolean
+          mostrar_calendario_ipb: boolean
           cep: string | null
           cidade: string | null
           complemento: string | null
@@ -1450,6 +1451,7 @@ export type Database = {
           ativo?: boolean | null
           bairro?: string | null
           boletim_reaproveitar_secoes?: boolean
+          mostrar_calendario_ipb?: boolean
           cep?: string | null
           cidade?: string | null
           complemento?: string | null
@@ -1491,6 +1493,7 @@ export type Database = {
           ativo?: boolean | null
           bairro?: string | null
           boletim_reaproveitar_secoes?: boolean
+          mostrar_calendario_ipb?: boolean
           cep?: string | null
           cidade?: string | null
           complemento?: string | null

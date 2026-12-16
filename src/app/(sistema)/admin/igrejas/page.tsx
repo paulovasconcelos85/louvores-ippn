@@ -114,6 +114,8 @@ type IgrejaForm = {
   permite_cadastro_canticos: boolean;
   // null: coluna ainda não existe no banco (migração pendente); a opção fica oculta.
   boletim_reaproveitar_secoes: boolean | null;
+  // null: migração do calendário da IPB ainda não rodou; a opção fica oculta.
+  mostrar_calendario_ipb: boolean | null;
   modo_repertorio: string;
   horario_publicacao_boletim: string;
   dia_publicacao_boletim: string;
@@ -208,6 +210,7 @@ function criarFormularioVazio(): IgrejaForm {
     apresentacao_galeria: '',
     permite_cadastro_canticos: true,
     boletim_reaproveitar_secoes: null,
+    mostrar_calendario_ipb: null,
     modo_repertorio: '',
     horario_publicacao_boletim: '',
     dia_publicacao_boletim: '',
@@ -475,6 +478,8 @@ function mapDetailToForm(payload: any): IgrejaForm {
     permite_cadastro_canticos: igreja.permite_cadastro_canticos ?? true,
     boletim_reaproveitar_secoes:
       typeof igreja.boletim_reaproveitar_secoes === 'boolean' ? igreja.boletim_reaproveitar_secoes : null,
+    mostrar_calendario_ipb:
+      typeof igreja.mostrar_calendario_ipb === 'boolean' ? igreja.mostrar_calendario_ipb : null,
     modo_repertorio: igreja.modo_repertorio || '',
     horario_publicacao_boletim: normalizeHorarioToHHMM(igreja.horario_publicacao_boletim || ''),
     dia_publicacao_boletim:
@@ -1027,6 +1032,7 @@ export default function AdminIgrejasPage() {
       apresentacao_galeria: parseListaUrls(form.apresentacao_galeria),
       permite_cadastro_canticos: form.permite_cadastro_canticos,
       boletim_reaproveitar_secoes: form.boletim_reaproveitar_secoes ?? undefined,
+      mostrar_calendario_ipb: form.mostrar_calendario_ipb ?? undefined,
       modo_repertorio: form.modo_repertorio,
       horario_publicacao_boletim: form.horario_publicacao_boletim,
       dia_publicacao_boletim: form.dia_publicacao_boletim ? Number(form.dia_publicacao_boletim) : null,
@@ -1721,6 +1727,28 @@ export default function AdminIgrejasPage() {
                         type="checkbox"
                         checked={form.boletim_reaproveitar_secoes}
                         onChange={(event) => updateForm('boletim_reaproveitar_secoes', event.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500"
+                      />
+                    </label>
+                  )}
+                  {form.mostrar_calendario_ipb !== null && (
+                    <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3">
+                      <span>
+                        <span className="block text-sm font-medium text-slate-700">
+                          {tr('Calendário da IPB no boletim', 'Calendario de la IPB en el boletín', 'IPB calendar in the bulletin')}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-slate-500">
+                          {tr(
+                            'Mostra abaixo de "Ordem do culto" as datas comemorativas da Igreja Presbiteriana do Brasil na semana do culto.',
+                            'Muestra debajo de "Orden del culto" las fechas conmemorativas de la Iglesia Presbiteriana de Brasil en la semana del culto.',
+                            'Shows the Presbyterian Church of Brazil observances for the week below "Order of service".'
+                          )}
+                        </span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={form.mostrar_calendario_ipb}
+                        onChange={(event) => updateForm('mostrar_calendario_ipb', event.target.checked)}
                         className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-500"
                       />
                     </label>

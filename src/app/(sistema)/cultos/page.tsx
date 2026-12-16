@@ -19,6 +19,7 @@ import { EditorBoletimDoDiaModal } from './_components/EditorBoletimDoDiaModal';
 import { EditorLiturgia } from './_components/EditorLiturgia';
 import { CultoCard } from './_components/CultoCard';
 import { AvisarIgreja } from '@/components/notificacoes/AvisarIgreja';
+import { datasDaSemana } from '@/lib/calendario-ipb';
 import { dataLocalISO } from '@/lib/escalas';
 
 export default function CultosPage() {
@@ -33,6 +34,7 @@ export default function CultosPage() {
   const [cultos, setCultos] = useState<Culto[]>([]);
   const [configuracaoIgreja, setConfiguracaoIgreja] = useState<LiturgiaChurchConfig | null>(null);
   const [igrejaPublicSlug, setIgrejaPublicSlug] = useState<string | null>(null);
+  const [calendarioIpb, setCalendarioIpb] = useState(false);
   const [editando, setEditando] = useState<Culto | null | 'novo'>(null);
   const [novoDiaInicial, setNovoDiaInicial] = useState('');
   const [boletimDiaEditando, setBoletimDiaEditando] = useState<{ dia: string; cultos: Culto[] } | null>(null);
@@ -77,8 +79,18 @@ export default function CultosPage() {
         setCultos([]);
         setConfiguracaoIgreja(null);
         setIgrejaPublicSlug(null);
+        setCalendarioIpb(false);
         return;
       }
+
+      // Consulta à parte: sem a migração do calendário, a coluna não existe e
+      // o erro só desliga o lembrete, sem derrubar a tela.
+      void supabase
+        .from('igrejas')
+        .select('mostrar_calendario_ipb')
+        .eq('id', igrejaId)
+        .maybeSingle()
+        .then(({ data, error }) => setCalendarioIpb(!error && data?.mostrar_calendario_ipb === true));
 
       const igrejaPromise = supabase
         .from('igrejas')
@@ -773,6 +785,20 @@ export default function CultosPage() {
                   <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-900">
                     {formatCultoDateLabel(grupo.dia, locale)}
                   </h2>
+                  {/* Lembrete para quem monta a liturgia: datas da IPB nesta semana. */}
+                  {calendarioIpb && grupo.isDomingo && datasDaSemana(grupo.dia).length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {datasDaSemana(grupo.dia).map((data) => (
+                        <span
+                          key={`${data.inicio}-${data.titulo}`}
+                          className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-900"
+                        >
+                          {data.inicio === grupo.dia ? '' : `${data.inicio.slice(8, 10)}/${data.inicio.slice(5, 7)} · `}
+                          {data.titulo}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
                   <p className="mt-2 text-sm leading-6 text-slate-500">
                     {grupo.cultos.length === 1
                       ? tr('1 liturgia cadastrada neste dia.', '1 liturgia registrada en este día.', '1 order of service on this day.')

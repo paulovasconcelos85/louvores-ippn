@@ -87,6 +87,9 @@ function normalizeChurchPayload(body: Record<string, unknown>) {
     ...(typeof body.boletim_reaproveitar_secoes === 'boolean'
       ? { boletim_reaproveitar_secoes: body.boletim_reaproveitar_secoes }
       : {}),
+    ...(typeof body.mostrar_calendario_ipb === 'boolean'
+      ? { mostrar_calendario_ipb: body.mostrar_calendario_ipb }
+      : {}),
     pais: normalizePais(body.pais),
     regiao: sanitizeString(body.regiao),
     email: sanitizeString(body.email)?.toLowerCase() || null,

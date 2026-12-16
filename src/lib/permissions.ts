@@ -277,6 +277,23 @@ export function podeEditarLouvor(cargo: CargoTipo | null, tags: TagPermissao[] =
   return podeEditarLiturgiaCompleta(cargo) || temTagLouvor(tags);
 }
 
+// Comentário interno da liturgia (ex.: orientação sobre o louvor) é da equipe:
+// admin, pastor, presbítero, seminarista, músico e quem tem tag de louvor
+// (líder, vocal, instrumento). A igreja vê só a letra.
+const CARGOS_VER_NOTAS_INTERNAS: CargoTipo[] = [
+  'pastor',
+  'presbitero',
+  'seminarista',
+  'musico',
+  'admin',
+  'superadmin'
+];
+
+export function podeVerNotasInternasLiturgia(cargo: CargoTipo | null, tags: TagPermissao[] = []): boolean {
+  if (cargo && CARGOS_VER_NOTAS_INTERNAS.includes(cargo)) return true;
+  return temTagLouvor(tags);
+}
+
 export function podeEditarRecursosMultimidia(cargo: CargoTipo | null, tags: TagPermissao[] = []): boolean {
   if (cargo && CARGOS_EDITAR_RECURSOS_MULTIMIDIA.includes(cargo)) return true;
   return temTagLiderMinisterio(tags);
