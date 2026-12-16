@@ -1739,9 +1739,9 @@ export default function AdminIgrejasPage() {
                         </span>
                         <span className="mt-0.5 block text-xs text-slate-500">
                           {tr(
-                            'Mostra abaixo de "Ordem do culto" as datas comemorativas da Igreja Presbiteriana do Brasil na semana do culto.',
-                            'Muestra debajo de "Orden del culto" las fechas conmemorativas de la Iglesia Presbiteriana de Brasil en la semana del culto.',
-                            'Shows the Presbyterian Church of Brazil observances for the week below "Order of service".'
+                            'Mostra em Vida da igreja a seção "Calendário da IPB", com as datas comemorativas da Igreja Presbiteriana do Brasil na semana do culto.',
+                            'Muestra en Vida de la iglesia la sección "Calendario de la IPB", con las fechas conmemorativas de la Iglesia Presbiteriana de Brasil en la semana del culto.',
+                            'Shows an "IPB calendar" section in Church life with the Presbyterian Church of Brazil observances for the week.'
                           )}
                         </span>
                       </span>

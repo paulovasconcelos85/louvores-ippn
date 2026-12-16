@@ -1506,6 +1506,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
     (secao) =>
       ![secaoImagem, secaoLiturgia, secaoPastoral, secaoMeditacao].includes(secao) && secao.itens.length > 0
   );
+  const temVida = secoesVida.length > 0 || datasComemorativas.length > 0;
 
   // Pastoral longa ao lado da liturgia deixaria meia página em branco: vai para
   // uma folha só dela, em colunas, como num jornal.
@@ -1516,7 +1517,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   const paginas = [
     secaoPastoral ? 'pastoral' : null,
     secaoLiturgia ? 'liturgia' : null,
-    secoesVida.length > 0 ? 'vida' : null,
+    temVida ? 'vida' : null,
     secaoMeditacao ? 'meditacao' : null,
     'contracapa',
   ].filter(Boolean);
@@ -1543,41 +1544,6 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
       {botaoOuvir(titulo)}
     </header>
   );
-
-  // Logo abaixo de "Ordem do culto", discreto: as datas da IPB na semana do culto.
-  const renderDatasComemorativas = () => {
-    if (datasComemorativas.length === 0) return null;
-    const data = (dia: string) => new Date(`${dia}T12:00:00Z`);
-    const diaMes = (dia: string) => Number(dia.slice(8, 10));
-    const prefixo = (item: DataComemorativa) => {
-      if (item.mes) {
-        const mes = data(item.inicio).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' });
-        return tr(`Em ${mes}`, `En ${mes}`, `In ${mes}`);
-      }
-      if (item.fim !== item.inicio) {
-        return tr(
-          `De ${diaMes(item.inicio)} a ${diaMes(item.fim)}`,
-          `Del ${diaMes(item.inicio)} al ${diaMes(item.fim)}`,
-          `${diaMes(item.inicio)}–${diaMes(item.fim)}`
-        );
-      }
-      if (data(item.inicio).getUTCDay() === 0) return tr('Neste domingo', 'Este domingo', 'This Sunday');
-      const semana = data(item.inicio)
-        .toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' })
-        .replace('.', '');
-      return `${semana} ${diaMes(item.inicio)}`;
-    };
-
-    return (
-      <div className="-mt-3 mb-8 space-y-0.5 text-center text-[17px] leading-snug text-[#7a5c40]">
-        {datasComemorativas.map((item) => (
-          <p key={`${item.inicio}-${item.titulo}`}>
-            {prefixo(item)} · <span className="italic">{item.titulo}</span>
-          </p>
-        ))}
-      </div>
-    );
-  };
 
   const renderTituloParte = (titulo: string) => (
     <h3 className="text-center font-fell text-[1.75rem] leading-tight text-[#8b2a1d] break-words">{titulo}</h3>
@@ -1630,6 +1596,47 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   // folha inteira e deixaria vãos. Ficam embaixo, na largura da página.
   const secoesVidaColunas = secoesVida.filter((secao) => !isNoticiasMesSection(secao));
   const secoesVidaNoticias = secoesVida.filter(isNoticiasMesSection);
+
+  // Calendário da IPB: seção própria na vida da igreja, no formato da Agenda
+  // (data em vermelho, o que se comemora embaixo).
+  const renderSecaoCalendarioIpb = () => {
+    if (datasComemorativas.length === 0) return null;
+    const data = (dia: string) => new Date(`${dia}T12:00:00`);
+    const quando = (item: DataComemorativa) => {
+      if (item.mes) {
+        const mes = formatDateByLocale(data(item.inicio), locale, { month: 'long' });
+        return mes.charAt(0).toUpperCase() + mes.slice(1);
+      }
+      if (item.fim !== item.inicio) {
+        const fim = formatDateByLocale(data(item.fim), locale, { day: '2-digit', month: 'short' });
+        return tr(
+          `${item.inicio.slice(8, 10)} a ${fim}`,
+          `${item.inicio.slice(8, 10)} al ${fim}`,
+          `${item.inicio.slice(8, 10)}–${fim}`
+        );
+      }
+      return formatDateByLocale(data(item.inicio), locale, { weekday: 'long', day: '2-digit', month: 'short' });
+    };
+
+    return (
+      <div className="mb-12 min-w-0 last:mb-0">
+        <div className="break-inside-avoid break-after-avoid">
+          {renderTituloParte(tr('Calendário da IPB', 'Calendario de la IPB', 'IPB calendar'))}
+          <Ornamento pequeno className="mb-3 mt-1" />
+        </div>
+        <div className="divide-y divide-dotted divide-[#1e1208]/25">
+          {datasComemorativas.map((item) => (
+            <div key={`${item.inicio}-${item.titulo}`} className="py-4 first:pt-1">
+              <p className="font-fell text-[20px] sm:text-[1.381rem]/[1.553] tracking-[0.12em] text-[#8b2a1d]">
+                {quando(item)}
+              </p>
+              <p className="mt-1 text-[22px] leading-[1.75] text-[#2a1a0e] sm:text-[23px]">{item.titulo}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   const renderSecaoVida = (secao: BoletimSecao) => (
     <div key={secao.id} className="mb-12 min-w-0 last:mb-0">
@@ -1781,7 +1788,6 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                     {secaoLiturgia ? (
                       <section data-pagina className={paginaBase}>
                         {renderTituloPagina(tr('Ordem do culto', 'Orden del culto', 'Order of service'))}
-                        {renderDatasComemorativas()}
                         <div className="mx-auto w-full max-w-2xl space-y-10">
                           {agruparCardsLiturgia(secaoLiturgia.itens).map((card, _indice, cards) => (
                             <div key={card.id}>
@@ -1850,16 +1856,19 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                 </div>
               ) : null}
 
-              {secoesVida.length > 0 ? (
+              {temVida ? (
                 <section data-pagina className={`fade-up overflow-hidden ${folha}`}>
                   <Cantoneiras />
                   <div className={paginaBase}>
                     {renderTituloPagina(tr('Vida da igreja', 'Vida de la iglesia', 'Church life'))}
-                    {secoesVidaColunas.length > 0 ? (
-                      <div className={colunasPartes}>{secoesVidaColunas.map(renderSecaoVida)}</div>
+                    {secoesVidaColunas.length > 0 || datasComemorativas.length > 0 ? (
+                      <div className={colunasPartes}>
+                        {secoesVidaColunas.map(renderSecaoVida)}
+                        {renderSecaoCalendarioIpb()}
+                      </div>
                     ) : null}
                     {secoesVidaNoticias.length > 0 ? (
-                      <div className={`mx-auto w-full max-w-3xl ${secoesVidaColunas.length > 0 ? 'mt-12' : ''}`}>
+                      <div className={`mx-auto w-full max-w-3xl ${secoesVidaColunas.length > 0 || datasComemorativas.length > 0 ? 'mt-12' : ''}`}>
                         {secoesVidaNoticias.map(renderSecaoVida)}
                       </div>
                     ) : null}
