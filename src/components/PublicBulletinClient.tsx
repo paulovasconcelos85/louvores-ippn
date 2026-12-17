@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Library,
   LogIn,
+  ImageIcon,
   LogOut,
   Mail,
   MessageCircle,
@@ -43,6 +44,7 @@ import { lembrarBoletim } from '@/components/VoltarBoletim';
 import { porIdioma } from '@/i18n/por-idioma';
 import AcessibilidadeBoletim from '@/components/AcessibilidadeBoletim';
 import { AvisoDoBoletim } from '@/components/notificacoes/AvisoDoBoletim';
+import { compartilharImagem, gerarImagemBoletim, textoCorrido } from '@/lib/boletim-imagem';
 import { useLeitorVoz } from '@/hooks/useLeitorVoz';
 import { TAMANHOS_LETRA, usePreferenciasLeitura } from '@/hooks/usePreferenciasLeitura';
 import { leitura } from '@/lib/fonts';
@@ -487,6 +489,7 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   const [loadingCantico, setLoadingCantico] = useState(false);
   const [sobreIgrejaAberto, setSobreIgrejaAberto] = useState(false);
   const [linkCopiado, setLinkCopiado] = useState(false);
+  const [imagemStatus, setImagemStatus] = useState<'gerando' | 'baixada' | 'erro' | null>(null);
   const [instalacao, setInstalacao] = useState<{ prompt: () => Promise<void> } | null>(null);
   const [ehIos, setEhIos] = useState(false);
   const [jaInstalado, setJaInstalado] = useState(false);
@@ -762,6 +765,66 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
   const compartilharBoletimWhatsApp = () => {
     if (!igrejaSelecionada) return;
     window.open(`https://wa.me/?text=${encodeURIComponent(mensagemCompartilhamento)}`, '_blank');
+  };
+
+  // Imagem-resumo do boletim para o WhatsApp: pastoral, louvores e o link.
+  const compartilharImagemBoletim = async () => {
+    if (!igrejaSelecionada || imagemStatus === 'gerando') return;
+    setImagemStatus('gerando');
+    try {
+      const estilo = getComputedStyle(document.documentElement);
+      const fonte = (variavel: string, reserva: string) => estilo.getPropertyValue(variavel).trim() || reserva;
+
+      const pastoralBruta = (secaoPastoral?.itens ?? []).map((item) => item.conteudo.trim()).filter(Boolean).join('\n\n');
+      const blocos = pastoralBruta.split('\n\n');
+      const ultimo = blocos[blocos.length - 1]?.trim() ?? '';
+      // Mesma regra da página: última linha curta e solta é a assinatura.
+      const temAutor = blocos.length > 1 && ultimo.length <= 80 && !ultimo.includes('\n') &&!/^[#>]/.test(ultimo) && !/\*\*/.test(ultimo);
+
+      const louvores = secaoLiturgia
+        ? [
+            ...new Set(
+              agruparCardsLiturgia(secaoLiturgia.itens)
+                .flatMap((card) => card.grupos)
+                .flatMap((grupo) => grupo.publicos.flatMap((publico) => publico.split('\n')))
+                .map((linha) => extrairCanticoLinha(linha.trim()))
+                .filter((cantico): cantico is NonNullable<typeof cantico> => Boolean(cantico))
+                .map((cantico) => (cantico.numero ? `${cantico.rotulo} ${cantico.numero} · ${cantico.nome}` : cantico.nome))
+            ),
+          ]
+        : [];
+
+      const blob = await gerarImagemBoletim({
+        igreja: nomeExibicaoIgreja,
+        data: dataEdicao || tr('Boletim', 'Boletín', 'Bulletin'),
+        pastoral: pastoralBruta
+          ? {
+              titulo: getTituloSecao(secaoPastoral!),
+              texto: textoCorrido(temAutor ? blocos.slice(0, -1).join('\n\n') : pastoralBruta),
+              autor: temAutor ? textoCorrido(ultimo) : '',
+            }
+          : null,
+        louvores: louvores.length > 0 ? { titulo: tr('Louvores', 'Alabanzas', 'Songs'), itens: louvores } : null,
+        datas: datasComemorativas.map((item) => {
+          const dia = new Date(`${item.inicio}T12:00:00`);
+          const quando = item.mes
+            ? formatDateByLocale(dia, locale, { month: 'long' })
+            : formatDateByLocale(dia, locale, { weekday: 'short', day: '2-digit', month: 'short' });
+          return `${quando.charAt(0).toUpperCase()}${quando.slice(1)} · ${item.titulo}`;
+        }),
+        link: linkBoletim.replace(/^https?:\/\//, ''),
+        chamada: tr('Leia o boletim completo', 'Lee el boletín completo', 'Read the full bulletin'),
+        logoUrl: logoIgrejaUrl,
+        fonteTitulo: fonte('--font-fell', 'Georgia, serif'),
+        fonteTexto: fonte('--font-garamond', 'Georgia, serif'),
+      });
+
+      const resultado = await compartilharImagem(blob, `boletim-${igrejaSlug || 'igreja'}.png`, `👉 ${linkBoletim}`);
+      setImagemStatus(resultado === 'baixado' ? 'baixada' : null);
+    } catch (erro) {
+      console.error('Erro ao gerar imagem do boletim:', erro);
+      setImagemStatus('erro');
+    }
   };
 
   const imprimirLiturgiaPdf = (card: LiturgiaCard) => {
@@ -1989,6 +2052,23 @@ export default function PublicBulletinClient({ igrejaSlug }: PublicBulletinClien
                         <ChevronDown className={`h-5 w-5 flex-shrink-0 transition-transform ${sobreIgrejaAberto ? 'rotate-180' : ''}`} aria-hidden />
                       </button>
                     ) : null}
+                    <button
+                      type="button"
+                      onClick={() => void compartilharImagemBoletim()}
+                      disabled={!igrejaSelecionada || imagemStatus === 'gerando'}
+                      className={`${linkCanal} disabled:opacity-40`}
+                    >
+                      <span aria-live="polite">
+                        {imagemStatus === 'gerando'
+                          ? tr('Preparando a imagem...', 'Preparando la imagen...', 'Preparing image...')
+                          : imagemStatus === 'baixada'
+                            ? tr('Imagem baixada: envie pelo WhatsApp', 'Imagen descargada: envíala por WhatsApp', 'Image downloaded: send it on WhatsApp')
+                            : imagemStatus === 'erro'
+                              ? tr('Não deu para gerar a imagem', 'No se pudo generar la imagen', 'Could not create the image')
+                              : tr('Enviar imagem do boletim', 'Enviar imagen del boletín', 'Send bulletin image')}
+                      </span>
+                      <ImageIcon className="h-5 w-5 flex-shrink-0" aria-hidden />
+                    </button>
                     <button type="button" onClick={compartilharBoletimWhatsApp} disabled={!igrejaSelecionada} className={`${linkCanal} disabled:opacity-40`}>
                       {t('home.shareWhatsApp')}
                       <MessageCircle className="h-5 w-5 flex-shrink-0" aria-hidden />
