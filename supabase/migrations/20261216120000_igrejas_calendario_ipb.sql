@@ -8,4 +8,4 @@ alter table public.igrejas
 
 update public.igrejas
 set mostrar_calendario_ipb = true
-where slug = 'ippn';
+where slug in ('ippn-manaus', 'ippn');

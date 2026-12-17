@@ -37,7 +37,7 @@ function configurar(): boolean {
     configurado = false;
     return false;
   }
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'https://oikoshub.com', publica, privada);
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'https://oikoshub.org', publica, privada);
   configurado = true;
   return true;
 }

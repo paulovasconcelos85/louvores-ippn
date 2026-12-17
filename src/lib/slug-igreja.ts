@@ -1,4 +1,4 @@
-// Regras do endereço público da igreja (oikoshub.com/<slug>).
+// Regras do endereço público da igreja (oikoshub.org/<slug>).
 // O slug divide o espaço de URLs com as rotas do próprio sistema, por isso
 // existe uma lista de nomes reservados.
 

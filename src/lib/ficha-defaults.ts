@@ -12,8 +12,9 @@ export const CONGREGACAO_MANAUS_PADRAO = 'Igreja Presbiteriana da Ponta Negra';
 // A Ficha de Candidato à Membresia é um documento específico da IPB/IPM —
 // só faz sentido (campos, PDF, assinatura) para a igreja IPPN. As demais
 // igrejas do sistema (multi-tenant) não devem ver essa funcionalidade.
-export const SLUG_IGREJA_FICHA_CANDIDATO = 'ippn';
+// O endereço da IPPN mudou de "ippn" para "ippn-manaus"; os dois valem.
+export const SLUGS_IGREJA_FICHA_CANDIDATO = ['ippn-manaus', 'ippn'];
 
 export function podeUsarFichaCandidato(igrejaSlug: string | null | undefined): boolean {
-  return igrejaSlug === SLUG_IGREJA_FICHA_CANDIDATO;
+  return Boolean(igrejaSlug && SLUGS_IGREJA_FICHA_CANDIDATO.includes(igrejaSlug));
 }

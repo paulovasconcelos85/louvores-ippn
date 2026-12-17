@@ -122,8 +122,9 @@ async function resolveDefaultPublicChurch() {
   const bySlug = await supabaseAdmin
     .from('igrejas')
     .select('id, nome, nome_abreviado, slug, cidade, uf, apresentacao_titulo, apresentacao_texto, apresentacao_titulo_i18n, apresentacao_texto_i18n, ativo, visivel_publico')
-    .eq('slug', 'ippn')
+    .in('slug', ['ippn-manaus', 'ippn'])
     .eq('ativo', true)
+    .limit(1)
     .maybeSingle<IgrejaPublica>();
 
   if (bySlug.error) throw bySlug.error;
